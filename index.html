@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="am">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a0f1d">
+  <title>Ethio University Exit Exam Hub — Firebase</title>
+  <style>
+    :root{--bg:#0a0f1d;--card:#121b33;--card2:#192546;--text:#f1f5f9;--muted:#94a3b8;--blue:#38bdf8;--green:#22c55e;--gold:#eab308;--red:#ef4444;--line:#ffffff20}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding-bottom:78px}
+    button,input,select,textarea{font:inherit}
+    button,a.btn{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+    .wrap{max-width:1160px;margin:auto;padding:14px}
+    header,.panel,.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(135deg,#0f2447,#1d143d)}
+    h1{font-size:20px;margin:0} h2{font-size:17px;margin:0 0 10px}
+    p,.muted,small{color:var(--muted)} .muted{font-size:13px}
+    .stats{display:flex;gap:8px;flex-wrap:wrap}
+    .pill,.tag{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;background:#ffffff0d;font-weight:700}
+    .grid{display:grid;grid-template-columns:280px 1fr;gap:12px}
+    .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0a0f1d;color:var(--text)}
+    textarea{min-height:75px}
+    .btn{border:0;border-radius:10px;padding:9px 13px;font-weight:750;background:var(--blue);color:#061326}
+    .btn.green{background:var(--green);color:#052010} .btn.gold{background:var(--gold);color:#211800}
+    .btn.red{background:var(--red);color:white} .btn.dark{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+    .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+    .hidden{display:none!important}
+    .course{display:block;width:100%;text-align:left;margin:5px 0;padding:9px;border-radius:9px;background:var(--card2);color:var(--text);border:1px solid var(--line)}
+    .q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+    .option{display:block;width:100%;text-align:left;margin:7px 0;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--text)}
+    .option.correct{border-color:var(--green);background:#22c55e22} .option.wrong{border-color:var(--red);background:#ef444422}
+    .nav{position:fixed;bottom:0;left:0;right:0;height:65px;background:#090e1df2;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;z-index:4}
+    .nav button{background:none;border:0;color:var(--muted);font-size:12px;font-weight:700}
+    .notice{padding:10px;border-radius:10px;background:#38bdf822;border:1px solid #38bdf855;margin:8px 0;font-size:13px}
+    .table{width:100%;border-collapse:collapse;font-size:13px}
+    .table td,.table th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    .auth{max-width:540px;margin:40px auto} .timer{font-size:20px;color:#fde047;font-weight:800}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}}
+    @media print{
+      .nav,.actions,header .stats,#authView,#studentView,#paymentView,#adminView .panel:not(#reportPanel){display:none!important}
+      body{background:#fff;color:#000;padding:0} .panel,.card,.notice{background:#fff;color:#000;border:1px solid #ccc}
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🎓 Ethio University Exit Exam Hub</h1>
+      <p class="muted">የዩኒቨርሲቲ Exit Exam ዝግጅት • Firebase Free & VIP (500 ብር / 30 ቀን)</p>
+    </div>
+    <div class="stats">
+      <span class="pill" id="who">Guest</span>
+      <span class="pill" id="vipState">Free</span>
+      <span class="pill" id="vipCountdown">--</span>
+    </div>
+  </header>
+
+  <section id="authView" class="panel auth">
+    <h2>መግቢያ / ምዝገባ</h2>
+    <div class="fields">
+      <input id="authName" placeholder="ሙሉ ስም (ለአዲስ ምዝገባ)">
+      <input id="authEmail" type="email" placeholder="Email">
+      <input id="authPhone" placeholder="ስልክ ቁጥር">
+      <input id="authPass" type="password" placeholder="Password (ቢያንስ 6 ፊደል)">
+    </div>
+    <div class="actions">
+      <button class="btn green" onclick="signUp()">መመዝገብ</button>
+      <button class="btn" onclick="signIn()">ግባ</button>
+    </div>
+    <p id="authMsg" class="muted"></p>
+  </section>
+
+  <main id="appView" class="hidden">
+    <section class="panel">
+      <div class="actions" style="justify-content:space-between;align-items:center">
+        <div>
+          <b id="welcome">Welcome</b>
+          <div class="muted" id="subInfo">Free access</div>
+        </div>
+        <div class="actions" style="margin:0">
+          <button class="btn dark" onclick="exportPdf()">📄 PDF አውጣ</button>
+          <button class="btn dark" onclick="signOutUser()">ውጣ</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="studentView">
+      <div class="panel">
+        <h2>🔎 ጥያቄ ፈልግ</h2>
+        <div class="fields">
+          <input id="search" placeholder="Course / Department / Question" oninput="renderQuestions()">
+          <select id="deptFilter" onchange="renderQuestions()"><option value="">ሁሉም ዲፓርትመንቶች</option></select>
+        </div>
+        <div class="actions">
+          <button class="btn dark" onclick="startMock()">⏱ Mock Exam ጀምር</button>
+          <button class="btn gold" onclick="showSection('paymentView')">👑 VIP 500 ብር / 30 ቀን</button>
+          <button class="btn dark" onclick="showSection('resultsView')">📊 ውጤቴ</button>
+        </div>
+      </div>
+      <div class="grid">
+        <aside class="panel"><h2>📚 Courses</h2><div id="courseList"></div></aside>
+        <section>
+          <div id="examBar" class="panel hidden">
+            <div class="actions" style="justify-content:space-between"><b>Mock Exam</b><span id="timer" class="timer">30:00</span></div>
+            <button class="btn green" onclick="finishMock()">ፈተናውን ጨርስ</button>
+          </div>
+          <div id="questions"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="paymentView" class="panel hidden">
+      <h2>👑 VIP አባልነት</h2>
+      <p>ዋጋ: <b>500 ብር / 30 ቀን</b></p>
+      <div class="notice">Telebirr: <b>0948842936</b><br>CBE: <b>1000486421073</b></div>
+      <div class="fields">
+        <select id="payMethod"><option>Telebirr</option><option>CBE</option><option>Other</option></select>
+        <input id="payRef" placeholder="የግብይት ማጣቀሻ ቁጥር (ካለ)">
+      </div>
+      <p><input id="receiptFile" type="file" accept="image/*,application/pdf"></p>
+      <div class="actions">
+        <button class="btn gold" onclick="submitPayment()">ደረሰኝ ላክ</button>
+        <button class="btn dark" onclick="showSection('studentView')">ተመለስ</button>
+      </div>
+      <div id="paymentMsg" class="muted"></div>
+      <h2 style="margin-top:18px">የክፍያ ታሪክ</h2>
+      <div id="myPayments"></div>
+    </section>
+
+    <section id="resultsView" class="panel hidden">
+      <div class="actions" style="justify-content:space-between;align-items:center">
+        <h2 style="margin:0">📊 የውጤት ታሪክ & Leaderboard</h2>
+        <button class="btn dark" onclick="exportPdf()">📄 PDF አውጣ</button>
+      </div>
+      <div id="resultsList" style="margin-top:10px"></div>
+      <h2 style="margin-top:16px">🏆 Leaderboard</h2>
+      <div id="studentLeaderboard"></div>
+      <div class="actions"><button class="btn dark" onclick="showSection('studentView')">ተመለስ</button></div>
+    </section>
+
+    <section id="adminView" class="hidden">
+      <div class="panel" id="reportPanel">
+        <div class="actions" style="justify-content:space-between;align-items:center">
+          <h2 style="margin:0">⚙️ Admin Dashboard — የተማሪ እና የገቢ ሪፖርት</h2>
+          <button class="btn dark" onclick="exportPdf()">📄 ሪፖርት PDF</button>
+        </div>
+        <div id="adminStats" class="stats" style="margin-top:10px"></div>
+      </div>
+
+      <div class="panel"><h2>💳 የክፍያ ጥያቄዎችና ደረሰኞች</h2><div id="adminPayments"></div></div>
+
+      <div class="panel">
+        <h2 id="qFormTitle">📝 ጥያቄ ጨምር / አርም</h2>
+        <input id="qEditId" type="hidden">
+        <div class="fields">
+          <input id="qDept" placeholder="Department"><input id="qCourse" placeholder="Course">
+          <select id="qTier"><option value="free">Free</option><option value="vip">VIP</option></select>
+          <select id="qAnswer"><option value="0">Correct A</option><option value="1">Correct B</option><option value="2">Correct C</option><option value="3">Correct D</option></select>
+        </div>
+        <textarea id="qText" placeholder="ጥያቄ"></textarea>
+        <div class="fields">
+          <input id="o0" placeholder="Option A"><input id="o1" placeholder="Option B">
+          <input id="o2" placeholder="Option C"><input id="o3" placeholder="Option D">
+        </div>
+        <textarea id="qExplain" placeholder="ማብራሪያ"></textarea>
+        <div class="actions">
+          <button class="btn green" onclick="saveQuestion()">ጥያቄ አስቀምጥ</button>
+          <button class="btn dark" onclick="resetQuestionForm()">አጽዳ</button>
+        </div>
+        <div id="adminQuestionsList" style="margin-top:14px"></div>
+      </div>
+
+      <div class="panel"><h2>🏆 የተማሪ ውጤት / Leaderboard</h2><div id="leaderboard"></div></div>
+    </section>
+  </main>
+</div>
+
+<nav class="nav hidden" id="nav">
+  <button onclick="showSection('studentView')">📘<br>Exams</button>
+  <button onclick="showSection('paymentView')">👑<br>VIP</button>
+  <button onclick="showSection('resultsView')">📊<br>Results</button>
+  <button id="navAdmin" class="hidden" onclick="showSection('adminView')">⚙️<br>Admin</button>
+</nav>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js";
+  import {
+    getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
+    signInWithEmailAndPassword, signOut
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import {
+    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc,
+    updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp, Timestamp
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  import {
+    getStorage, ref, uploadBytes, getDownloadURL
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCecJWmS56DZqEJkaVTB1kAI5jPwtITRKA",
+    authDomain: "mehret-rental-jobs.firebaseapp.com",
+    projectId: "mehret-rental-jobs",
+    storageBucket: "mehret-rental-jobs.firebasestorage.app",
+    messagingSenderId: "790495936874",
+    appId: "1:790495936874:web:a7f79322749c45f519e513",
+    measurementId: "G-3TMNW4EHPY"
+  };
+
+  const PRICE_BIRR = 500;
+  const FREE_LIMIT = 3;
+  const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+
+  const app = initializeApp(firebaseConfig);
+  isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const storage = getStorage(app);
+
+  let user = null, profile = null, subscription = null, questions = [];
+  let answers = {}, mockMode = false, mockSeconds = 1800, mockInterval = null, countdownInterval = null;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function showAuth() {
+    user = null; profile = null; subscription = null;
+    $('authView').classList.remove('hidden');
+    $('appView').classList.add('hidden');
+    $('nav').classList.add('hidden');
+    $('who').textContent = 'Guest';
+    $('vipState').textContent = 'Free';
+    $('vipCountdown').textContent = '--';
+  }
+
+  onAuthStateChanged(auth, async (u) => {
+    if (u) await loadApp(u);
+    else showAuth();
+  });
+
+  window.signUp = async () => {
+    const name = $('authName').value.trim(), email = $('authEmail').value.trim(), phone = $('authPhone').value.trim(), pass = $('authPass').value;
+    if (!name || !email || !phone || pass.length < 6) return $('authMsg').textContent = 'ሁሉንም መስኮች ይሙሉ፤ password ቢያንስ 6 ፊደል ይሁን።';
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      await setDoc(doc(db, 'users', cred.user.uid), { full_name: name, email, phone, role: 'student', created_at: serverTimestamp() });
+      $('authMsg').textContent = 'ምዝገባው ተሳክቷል።';
+    } catch (e) { $('authMsg').textContent = e.message; }
+  };
+
+  window.signIn = async () => {
+    try { await signInWithEmailAndPassword(auth, $('authEmail').value.trim(), $('authPass').value); }
+    catch (e) { $('authMsg').textContent = e.message; }
+  };
+
+  window.signOutUser = async () => { await signOut(auth); };
+
+  function startCountdown() {
+    if (countdownInterval) clearInterval(countdownInterval);
+    const tick = () => {
+      if (!subscription) { $('vipCountdown').textContent = '0d left'; return; }
+      const expMs = subscription.expires_at?.toMillis ? subscription.expires_at.toMillis() : new Date(subscription.expires_at).getTime();
+      const diff = expMs - Date.now();
+      if (diff <= 0) {
+        subscription = null; $('vipState').textContent = '⛔ Expired'; $('vipCountdown').textContent = '0d left';
+        renderQuestions(); return;
+      }
+      const days = Math.floor(diff / 86400000);
+      const hrs = Math.floor((diff % 86400000) / 3600000);
+      $('vipCountdown').textContent = `${days}d ${hrs}h left`;
+    };
+    tick();
+    countdownInterval = setInterval(tick, 60000);
+  }
+
+  async function loadApp(u) {
+    user = u;
+    $('authView').classList.add('hidden');
+    $('appView').classList.remove('hidden');
+    $('nav').classList.remove('hidden');
+
+    const uSnap = await getDoc(doc(db, 'users', u.uid));
+    profile = uSnap.exists() ? { id: u.uid, ...uSnap.data() } : { id: u.uid, full_name: u.email, role: 'student' };
+    const isAdmin = profile.role === 'admin';
+
+    $('who').textContent = profile.full_name || u.email;
+    $('welcome').textContent = 'ሰላም ' + (profile.full_name || 'ተማሪ');
+    $('navAdmin').classList.toggle('hidden', !isAdmin);
+
+    const subSnap = await getDocs(query(collection(db, 'subscriptions'), where('user_id', '==', u.uid), where('status', '==', 'active')));
+    const activeSubs = subSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(s => (s.expires_at?.toMillis ? s.expires_at.toMillis() : 0) > Date.now())
+      .sort((a, b) => b.expires_at.toMillis() - a.expires_at.toMillis());
+
+    subscription = activeSubs[0] || null;
+    $('vipState').textContent = subscription ? '👑 VIP' : '🔒 Free';
+    $('subInfo').textContent = subscription ? 'VIP እስከ ' + new Date(subscription.expires_at.toMillis()).toLocaleDateString() : 'Free: 3 ጥያቄዎች';
+    startCountdown();
+
+    await loadQuestions();
+    await showSection('studentView');
+  }
+
+  async function loadQuestions() {
+    const snap = await getDocs(query(collection(db, 'questions'), orderBy('created_at', 'desc')));
+    questions = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(q => q.is_published !== false);
+
+    const depts = [...new Set(questions.map(q => q.department))].sort();
+    $('deptFilter').innerHTML = '<option value="">ሁሉም ዲፓርትመንቶች</option>' + depts.map(d => `<option>${esc(d)}</option>`).join('');
+    const courses = [...new Set(questions.map(q => q.course))].sort();
+    $('courseList').innerHTML = '<button class="course" onclick="setCourseFilter(\'\')">ሁሉም ኮርሶች</button>' +
+      courses.map(c => `<button class="course" data-course="${esc(c)}" onclick="setCourseFilter(this.dataset.course)">${esc(c)}</button>`).join('');
+
+    renderQuestions();
+    if (profile?.role === 'admin') renderAdminQuestions();
+  }
+
+  window.setCourseFilter = c => { $('search').value = c; renderQuestions(); };
+
+  function renderQuestions() {
+    const term = $('search').value.toLowerCase(), dept = $('deptFilter').value;
+    const list = questions.filter(q => (!dept || q.department === dept) && `${q.department} ${q.course} ${q.question}`.toLowerCase().includes(term));
+    let freeShown = 0;
+    $('questions').innerHTML = list.map(q => {
+      const locked = !subscription && profile?.role !== 'admin' && (q.tier === 'vip' || freeShown++ >= FREE_LIMIT);
+      if (locked) {
+        return `<article class="q"><span class="tag">${esc(q.department)} • ${esc(q.course)}</span><h3>🔒 VIP ጥያቄ</h3><p>ይህን ጥያቄ ለማየት VIP (500 ብር / 30 ቀን) ያስፈልጋል።</p><button class="btn gold" onclick="showSection('paymentView')">VIP ክፈት</button></article>`;
+      }
+      const chosen = answers[q.id];
+      return `<article class="q">
+        <span class="tag">${esc(q.department)} • ${esc(q.course)} • ${esc((q.tier || 'free').toUpperCase())}</span>
+        <h3>${esc(q.question)}</h3>
+        ${(q.options || []).map((o, i) => `<button class="option ${chosen !== undefined ? (i === q.answer ? 'correct' : i === chosen ? 'wrong' : '') : ''}" onclick="answerQ('${q.id}',${i})">${'ABCD'[i]}. ${esc(o)}</button>`).join('')}
+        <div class="muted">${chosen !== undefined ? `መልስ: ${'ABCD'[q.answer]} — ${esc(q.explanation || '')}` : ''}</div>
+      </article>`;
+    }).join('') || '<p class="muted">ጥያቄ አልተገኘም።</p>';
+  }
+
+  window.answerQ = (id, i) => { answers[id] = i; renderQuestions(); };
+
+  window.showSection = async (id) => {
+    ['studentView', 'paymentView', 'resultsView', 'adminView'].forEach(x => $(x).classList.add('hidden'));
+    $(id).classList.remove('hidden');
+    if (id === 'paymentView') await loadMyPayments();
+    if (id === 'resultsView') await showResults();
+    if (id === 'adminView') await loadAdmin();
+  };
+
+  window.exportPdf = () => window.print();
+
+  window.submitPayment = async () => {
+    const file = $('receiptFile').files[0];
+    if (!file) return $('paymentMsg').textContent = 'ደረሰኝ ፋይል ያስገቡ።';
+    if (file.size > 5 * 1024 * 1024) return $('paymentMsg').textContent = 'ፋይሉ ከ5MB መብለጥ የለበትም።';
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `receipts/${user.uid}/${Date.now()}-${safeName}`;
+      const storageRef = ref(storage, path);
+      await uploadBytes(storageRef, file);
+      const receiptUrl = await getDownloadURL(storageRef);
+
+      await addDoc(collection(db, 'payments'), {
+        user_id: user.uid, student_name: profile?.full_name || user.email, student_phone: profile?.phone || '',
+        amount: PRICE_BIRR, method: $('payMethod').value, reference: $('payRef').value.trim(),
+        receipt_path: path, receipt_url: receiptUrl, status: 'pending', created_at: serverTimestamp()
+      });
+      $('paymentMsg').textContent = 'ደረሰኙ ተልኳል። Admin እስኪያረጋግጥ ይጠብቁ።';
+      $('receiptFile').value = ''; $('payRef').value = '';
+      await loadMyPayments();
+    } catch (e) { $('paymentMsg').textContent = e.message; }
+  };
+
+  async function loadMyPayments() {
+    const snap = await getDocs(query(collection(db, 'payments'), where('user_id', '==', user.uid)));
+    const rows = snap.docs.map(d => d.data()).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    $('myPayments').innerHTML = rows.map(p => `<p class="notice">${esc(p.method)} • ${p.amount} ብር • <b>${esc(p.status)}</b> • ${p.created_at?.toDate ? p.created_at.toDate().toLocaleDateString() : ''}</p>`).join('') || '<p class="muted">የክፍያ ታሪክ የለም።</p>';
+  }
+
+  async function loadAdmin() {
+    if (profile?.role !== 'admin') return;
+    const [usersSnap, paySnap, subSnap] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'payments')), getDocs(collection(db, 'subscriptions'))]);
+    const payments = paySnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    const activeSubs = subSnap.docs.map(d => d.data()).filter(s => s.status === 'active' && (s.expires_at?.toMillis?.() || 0) > Date.now());
+    const totalRevenue = payments.filter(p => p.status === 'approved').reduce((s, p) => s + Number(p.amount || 0), 0);
+    const pendingCount = payments.filter(p => p.status === 'pending').length;
+
+    $('adminStats').innerHTML = `
+      <span class="pill">ተማሪዎች: ${usersSnap.size}</span>
+      <span class="pill">Active VIP: ${activeSubs.length}</span>
+      <span class="pill">Pending: ${pendingCount}</span>
+      <span class="pill">ጠቅላላ ገቢ: ${totalRevenue.toLocaleString()} ብር</span>
+    `;
+
+    $('adminPayments').innerHTML = payments.map(p => `
+      <div class="q">
+        <b>${esc(p.student_name || p.user_id)}</b> • ${esc(p.student_phone || '')}
+        <p>${esc(p.method)} • ${p.amount} ብር • <b>${esc(p.status)}</b> • Ref: ${esc(p.reference || '-')}</p>
+        <div class="actions">
+          ${p.receipt_url ? `<a class="btn dark" href="${esc(p.receipt_url)}" target="_blank" rel="noopener">ደረሰኝ እይ</a>` : ''}
+          ${p.status === 'pending' ? `<button class="btn green" onclick="approvePayment('${p.id}')">አጽድቅ & 30 ቀን VIP</button><button class="btn red" onclick="rejectPayment('${p.id}')">ውድቅ አድርግ</button>` : ''}
+        </div>
+      </div>
+    `).join('') || '<p class="muted">የክፍያ ጥያቄ የለም።</p>';
+
+    renderAdminQuestions();
+    await renderLeaderboard('leaderboard');
+  }
+
+  window.approvePayment = async (payId) => {
+    if (!confirm('ይህን ክፍያ አረጋግጠው 30 ቀን VIP ማንቃት ይፈልጋሉ?')) return;
+    const pRef = doc(db, 'payments', payId), pSnap = await getDoc(pRef);
+    if (!pSnap.exists()) return;
+    const p = pSnap.data();
+    const subSnap = await getDocs(query(collection(db, 'subscriptions'), where('user_id', '==', p.user_id), where('status', '==', 'active')));
+    let maxExp = Date.now();
+    subSnap.docs.forEach(d => { const ms = d.data().expires_at?.toMillis?.() || 0; if (ms > maxExp) maxExp = ms; });
+    const newExp = new Date(maxExp + MONTH_MS);
+    await updateDoc(pRef, { status: 'approved', reviewed_at: serverTimestamp() });
+    await addDoc(collection(db, 'subscriptions'), { user_id: p.user_id, payment_id: payId, status: 'active', starts_at: Timestamp.fromDate(new Date(maxExp)), expires_at: Timestamp.fromDate(newExp), created_at: serverTimestamp() });
+    alert('ክፍያው ጸድቋል። VIP ለ30 ቀን ተከፍቷል።');
+    await loadAdmin();
+  };
+
+  window.rejectPayment = async (payId) => {
+    await updateDoc(doc(db, 'payments', payId), { status: 'rejected', reviewed_at: serverTimestamp() });
+    await loadAdmin();
+  };
+
+  function renderAdminQuestions() {
+    $('adminQuestionsList').innerHTML = `<table class="table"><thead><tr><th>Dept / Course</th><th>Tier</th><th>Question</th><th>Action</th></tr></thead><tbody>` +
+      questions.map(q => `<tr>
+        <td><b>${esc(q.department)}</b><br><span class="muted">${esc(q.course)}</span></td>
+        <td>${esc(q.tier || 'free')}</td><td>${esc(q.question)}</td>
+        <td><button class="btn dark" onclick="editQuestion('${q.id}')">Edit</button> <button class="btn red" onclick="deleteQuestion('${q.id}')">Delete</button></td>
+      </tr>`).join('') + `</tbody></table>`;
+  }
+
+  window.editQuestion = (id) => {
+    const q = questions.find(x => x.id === id); if (!q) return;
+    $('qEditId').value = q.id; $('qDept').value = q.department; $('qCourse').value = q.course;
+    $('qTier').value = q.tier || 'free'; $('qAnswer').value = q.answer; $('qText').value = q.question;
+    [0, 1, 2, 3].forEach(i => $('o' + i).value = q.options?.[i] || '');
+    $('qExplain').value = q.explanation || ''; $('qFormTitle').textContent = '✏️ ጥያቄ አርም';
+  };
+
+  window.resetQuestionForm = () => {
+    $('qEditId').value = '';
+    ['qDept', 'qCourse', 'qText', 'qExplain', 'o0', 'o1', 'o2', 'o3'].forEach(id => $(id).value = '');
+    $('qFormTitle').textContent = '📝 ጥያቄ ጨምር / አርም';
+  };
+
+  window.saveQuestion = async () => {
+    const options = [0, 1, 2, 3].map(i => $('o' + i).value.trim());
+    const payload = { department: $('qDept').value.trim(), course: $('qCourse').value.trim(), tier: $('qTier').value, question: $('qText').value.trim(), options, answer: Number($('qAnswer').value), explanation: $('qExplain').value.trim(), is_published: true };
+    if (!payload.department || !payload.course || !payload.question || options.some(x => !x)) return alert('ሁሉንም የጥያቄ መስኮች ይሙሉ።');
+    const editId = $('qEditId').value;
+    if (editId) await updateDoc(doc(db, 'questions', editId), payload);
+    else await addDoc(collection(db, 'questions'), { ...payload, created_at: serverTimestamp() });
+    alert(editId ? 'ጥያቄው ታድሷል።' : 'ጥያቄው ተጨምሯል።');
+    resetQuestionForm(); await loadQuestions();
+  };
+
+  window.deleteQuestion = async (id) => {
+    if (!confirm('ይህን ጥያቄ መሰረዝ ይፈልጋሉ?')) return;
+    await deleteDoc(doc(db, 'questions', id));
+    await loadQuestions();
+  };
+
+  window.startMock = () => {
+    if (mockInterval) clearInterval(mockInterval);
+    mockMode = true; answers = {}; mockSeconds = 1800;
+    $('examBar').classList.remove('hidden'); renderQuestions();
+    mockInterval = setInterval(() => {
+      mockSeconds--;
+      $('timer').textContent = String(Math.floor(mockSeconds / 60)).padStart(2, '0') + ':' + String(mockSeconds % 60).padStart(2, '0');
+      if (mockSeconds <= 0) finishMock();
+    }, 1000);
+    window.scrollTo(0, 0);
+  };
+
+  window.finishMock = async () => {
+    if (!mockMode) return;
+    mockMode = false; clearInterval(mockInterval); $('examBar').classList.add('hidden');
+    const eligible = questions.filter(q => subscription || profile?.role === 'admin' || q.tier === 'free').slice(0, 30);
+    const score = eligible.filter(q => answers[q.id] === q.answer).length;
+    await addDoc(collection(db, 'exam_attempts'), { user_id: user.uid, student_name: profile?.full_name || user.email, score, total: eligible.length, created_at: serverTimestamp() });
+    alert(`ፈተናው ተጠናቋል። ውጤት: ${score}/${eligible.length}`);
+    await showSection('resultsView');
+  };
+
+  async function showResults() {
+    const snap = await getDocs(query(collection(db, 'exam_attempts'), where('user_id', '==', user.uid)));
+    const rows = snap.docs.map(d => d.data()).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    $('resultsList').innerHTML = rows.map(r => `<p class="notice">${r.score}/${r.total} • ${r.created_at?.toDate ? r.created_at.toDate().toLocaleString() : ''}</p>`).join('') || '<p class="muted">ገና የፈተና ውጤት የለም።</p>';
+    await renderLeaderboard('studentLeaderboard');
+  }
+
+  async function renderLeaderboard(targetId) {
+    const snap = await getDocs(query(collection(db, 'exam_attempts'), orderBy('score', 'desc'), limit(100)));
+    const bestByUser = new Map();
+    snap.docs.forEach(d => { const r = d.data(); const prev = bestByUser.get(r.user_id); if (!prev || r.score > prev.score) bestByUser.set(r.user_id, r); });
+    const top = [...bestByUser.values()].sort((a, b) => b.score - a.score).slice(0, 20);
+    $(targetId).innerHTML = top.map((r, i) => `<p class="notice">${i + 1}. ${esc(r.student_name || 'Student')} — ${r.score}/${r.total}</p>`).join('') || '<p class="muted">ውጤት የለም።</p>';
+  }
+</script>
+</body>
+</html>
