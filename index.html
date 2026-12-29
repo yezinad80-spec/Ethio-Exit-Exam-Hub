@@ -153,6 +153,18 @@
       <div class="panel"><h2>💳 የክፍያ ጥያቄዎችና ደረሰኞች</h2><div id="adminPayments"></div></div>
 
       <div class="panel">
+        <h2>📦 Bulk Import (JSON) — በአንድ ጊዜ ጥያቄዎችን አስገባ</h2>
+        <p class="muted">የJSON ፋይል ምረጥ ወይም የጥያቄዎችን JSON array እዚህ ለጥፍ። እያንዳንዱ ንጥል <code>department</code>, <code>course</code>, <code>tier</code>, <code>question</code>, <code>options</code> (4), <code>answer</code> (0-3), <code>explanation</code> ይኑረው።</p>
+        <p><input id="bulkJsonFile" type="file" accept=".json,application/json" onchange="loadJsonFile(event)"></p>
+        <textarea id="bulkJsonInput" style="min-height:150px" placeholder='[{"department":"Computer Science","course":"OS","tier":"free","question":"...","options":["A","B","C","D"],"answer":0,"explanation":"..."}]'></textarea>
+        <div class="actions">
+          <button class="btn" onclick="bulkImportQuestions()">📤 ወደ Firestore አስገባ</button>
+          <button class="btn dark" onclick="document.getElementById('bulkJsonInput').value='';document.getElementById('bulkStatus').textContent=''">አጽዳ</button>
+        </div>
+        <p id="bulkStatus" class="muted"></p>
+      </div>
+
+      <div class="panel">
         <h2 id="qFormTitle">📝 ጥያቄ ጨምር / አርም</h2>
         <input id="qEditId" type="hidden">
         <div class="fields">
@@ -408,6 +420,49 @@
     renderAdminQuestions();
     await renderLeaderboard('leaderboard');
   }
+
+  window.loadJsonFile = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { $('bulkJsonInput').value = String(reader.result || ''); };
+    reader.readAsText(file);
+  };
+
+  window.bulkImportQuestions = async () => {
+    if (profile?.role !== 'admin') return alert('Admin መብት ያስፈልጋል።');
+    let parsed;
+    try { parsed = JSON.parse($('bulkJsonInput').value); }
+    catch { return alert('የJSON ቅርጸት ትክክል አይደለም።'); }
+    if (!Array.isArray(parsed) || !parsed.length) return alert('ቢያንስ አንድ ጥያቄ ያለው JSON array ያስገቡ።');
+
+    let added = 0, skipped = 0;
+    $('bulkStatus').textContent = 'እየተጫነ ነው...';
+    for (const item of parsed) {
+      const options = Array.isArray(item.options) ? item.options.map(x => String(x ?? '').trim()) : [];
+      const ans = Number(item.answer);
+      const dept = String(item.department ?? '').trim();
+      const course = String(item.course ?? '').trim();
+      const question = String(item.question ?? '').trim();
+      if (!dept || !course || !question || options.length !== 4 || options.some(o => !o) || ![0, 1, 2, 3].includes(ans)) {
+        skipped++; continue;
+      }
+      await addDoc(collection(db, 'questions'), {
+        department: dept,
+        course: course,
+        tier: item.tier === 'vip' ? 'vip' : 'free',
+        question,
+        options,
+        answer: ans,
+        explanation: String(item.explanation ?? '').trim(),
+        is_published: item.is_published !== false,
+        created_at: serverTimestamp()
+      });
+      added++;
+    }
+    $('bulkStatus').textContent = `ተጠናቋል፡ ${added} ጥያቄዎች ተጨምረዋል${skipped ? ` (${skipped} በቅርጸት ችግር ተዘለዋል)` : ''}።`;
+    await loadQuestions();
+  };
 
   window.approvePayment = async (payId) => {
     if (!confirm('ይህን ክፍያ አረጋግጠው 30 ቀን VIP ማንቃት ይፈልጋሉ?')) return;
