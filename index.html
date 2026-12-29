@@ -112,7 +112,11 @@
     <section id="paymentView" class="panel hidden">
       <h2>👑 VIP አባልነት</h2>
       <p>ዋጋ: <b>500 ብር / 30 ቀን</b></p>
-      <div class="notice">Telebirr: <b>0948842936</b><br>CBE: <b>1000486421073</b></div>
+      <div class="notice">
+        Telebirr: <b>0948842936</b><br>
+        CBE: <b>1000486421073</b><br>
+        Telegram ማረጋገጫ: <b>@mehret2112</b>
+      </div>
       <div class="fields">
         <select id="payMethod"><option>Telebirr</option><option>CBE</option><option>Other</option></select>
         <input id="payRef" placeholder="የግብይት ማጣቀሻ ቁጥር (ካለ)">
@@ -120,6 +124,7 @@
       <p><input id="receiptFile" type="file" accept="image/*,application/pdf"></p>
       <div class="actions">
         <button class="btn gold" onclick="submitPayment()">ደረሰኝ ላክ</button>
+        <a class="btn" id="tgDirectLink" href="https://t.me/mehret2112" target="_blank" rel="noopener noreferrer">✈️ በቴሌግራም ደረሰኝ ላክ (@mehret2112)</a>
         <button class="btn dark" onclick="showSection('studentView')">ተመለስ</button>
       </div>
       <div id="paymentMsg" class="muted"></div>
@@ -225,6 +230,7 @@
   const PRICE_BIRR = 500;
   const FREE_LIMIT = 3;
   const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+  const TELEGRAM_USERNAME = "mehret2112";
 
   const app = initializeApp(firebaseConfig);
   isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
@@ -237,6 +243,25 @@
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function buildTelegramUrl(method = '', refCode = '') {
+    const email = user?.email || '';
+    const name = profile?.full_name || email || 'Student';
+    const text = encodeURIComponent(
+      `ሰላም @${TELEGRAM_USERNAME}፣ የVIP (500 ብር / 30 ቀን) ክፍያ ደረሰኝ ለማረጋገጫ ነው:\n` +
+      `ስም: ${name}\n` +
+      `ኢሜይል: ${email}\n` +
+      `ዘዴ: ${method || '-'}\n` +
+      `Ref/FT: ${refCode || '-'}`
+    );
+    return `https://t.me/${TELEGRAM_USERNAME}?text=${text}`;
+  }
+
+  function syncTelegramLink() {
+    const link = $('tgDirectLink');
+    if (!link) return;
+    link.href = buildTelegramUrl($('payMethod')?.value || '', $('payRef')?.value?.trim() || '');
+  }
 
   function showAuth() {
     user = null; profile = null; subscription = null;
@@ -311,6 +336,7 @@
     $('vipState').textContent = subscription ? '👑 VIP' : '🔒 Free';
     $('subInfo').textContent = subscription ? 'VIP እስከ ' + new Date(subscription.expires_at.toMillis()).toLocaleDateString() : 'Free: 3 ጥያቄዎች';
     startCountdown();
+    syncTelegramLink();
 
     await loadQuestions();
     await showSection('studentView');
@@ -405,7 +431,7 @@
   window.showSection = async (id) => {
     ['studentView', 'paymentView', 'resultsView', 'adminView'].forEach(x => $(x).classList.add('hidden'));
     $(id).classList.remove('hidden');
-    if (id === 'paymentView') await loadMyPayments();
+    if (id === 'paymentView') { syncTelegramLink(); await loadMyPayments(); }
     if (id === 'resultsView') await showResults();
     if (id === 'adminView') await loadAdmin();
   };
@@ -414,7 +440,10 @@
 
   window.submitPayment = async () => {
     const file = $('receiptFile').files[0];
-    if (!file) return $('paymentMsg').textContent = 'ደረሰኝ ፋይል ያስገቡ።';
+    const method = $('payMethod').value;
+    const refCode = $('payRef').value.trim();
+    syncTelegramLink();
+    if (!file) return $('paymentMsg').textContent = 'ደረሰኝ ፋይል ያስገቡ (ወይም ከላይ ያለውን የቴሌግራም ቁልፍ በመጠቀም ደረሰኙን በቀጥታ ይላኩ)።';
     if (file.size > 5 * 1024 * 1024) return $('paymentMsg').textContent = 'ፋይሉ ከ5MB መብለጥ የለበትም።';
     try {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -425,11 +454,12 @@
 
       await addDoc(collection(db, 'payments'), {
         user_id: user.uid, student_name: profile?.full_name || user.email, student_phone: profile?.phone || '',
-        amount: PRICE_BIRR, method: $('payMethod').value, reference: $('payRef').value.trim(),
+        amount: PRICE_BIRR, method, reference: refCode,
         receipt_path: path, receipt_url: receiptUrl, status: 'pending', created_at: serverTimestamp()
       });
-      $('paymentMsg').textContent = 'ደረሰኙ ተልኳል። Admin እስኪያረጋግጥ ይጠብቁ።';
+      $('paymentMsg').innerHTML = `ደረሰኙ ተልኳል። Admin እስኪያረጋግጥ ይጠብቁ — <a href="${buildTelegramUrl(method, refCode)}" target="_blank" rel="noopener noreferrer">በቴሌግራም @mehret2112 ላይም ያሳውቁ</a>።`;
       $('receiptFile').value = ''; $('payRef').value = '';
+      syncTelegramLink();
       await loadMyPayments();
     } catch (e) { $('paymentMsg').textContent = e.message; }
   };
@@ -610,6 +640,9 @@
     const top = [...bestByUser.values()].sort((a, b) => b.score - a.score).slice(0, 20);
     $(targetId).innerHTML = top.map((r, i) => `<p class="notice">${i + 1}. ${esc(r.student_name || 'Student')} — ${r.score}/${r.total}</p>`).join('') || '<p class="muted">ውጤት የለም።</p>';
   }
+
+  $('payMethod')?.addEventListener('change', syncTelegramLink);
+  $('payRef')?.addEventListener('input', syncTelegramLink);
 </script>
 </body>
 </html>
