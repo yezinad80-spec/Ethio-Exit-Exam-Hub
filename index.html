@@ -27,7 +27,8 @@
     .btn.red{background:var(--red);color:white} .btn.dark{background:var(--card2);color:var(--text);border:1px solid var(--line)}
     .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
     .hidden{display:none!important}
-    .course{display:block;width:100%;text-align:left;margin:5px 0;padding:9px;border-radius:9px;background:var(--card2);color:var(--text);border:1px solid var(--line)}
+    .course{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin:5px 0;padding:9px;border-radius:9px;background:var(--card2);color:var(--text);border:1px solid var(--line)}
+    .course.active{border-color:var(--blue);background:#38bdf822}
     .q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
     .option{display:block;width:100%;text-align:left;margin:7px 0;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--text)}
     .option.correct{border-color:var(--green);background:#22c55e22} .option.wrong{border-color:var(--red);background:#ef444422}
@@ -92,7 +93,7 @@
         <h2>🔎 ጥያቄ ፈልግ</h2>
         <div class="fields">
           <input id="search" placeholder="Course / Department / Question" oninput="renderQuestions()">
-          <select id="deptFilter" onchange="renderQuestions()"><option value="">ሁሉም ዲፓርትመንቶች</option></select>
+          <select id="deptFilter" onchange="onDeptChange()"><option value="">ሁሉም ዲፓርትመንቶች</option></select>
         </div>
         <div class="actions">
           <button class="btn dark" onclick="startMock()">⏱ Mock Exam ጀምር</button>
@@ -101,7 +102,10 @@
         </div>
       </div>
       <div class="grid">
-        <aside class="panel"><h2>📚 Courses</h2><div id="courseList"></div></aside>
+        <aside class="panel">
+          <h2 id="coursesTitle">📚 Courses</h2>
+          <div id="courseList"></div>
+        </aside>
         <section>
           <div id="examBar" class="panel hidden">
             <div class="actions" style="justify-content:space-between"><b>Mock Exam</b><span id="timer" class="timer">30:00</span></div>
@@ -167,8 +171,11 @@
       <div class="panel">
         <h2 id="qFormTitle">📝 ጥያቄ ጨምር / አርም</h2>
         <input id="qEditId" type="hidden">
+        <datalist id="deptSuggestions"></datalist>
+        <datalist id="courseSuggestions"></datalist>
         <div class="fields">
-          <input id="qDept" placeholder="Department"><input id="qCourse" placeholder="Course">
+          <input id="qDept" list="deptSuggestions" placeholder="Department (ምረጥ ወይም ጻፍ)">
+          <input id="qCourse" list="courseSuggestions" placeholder="Course (ምረጥ ወይም ጻፍ)">
           <select id="qTier"><option value="free">Free</option><option value="vip">VIP</option></select>
           <select id="qAnswer"><option value="0">Correct A</option><option value="1">Correct B</option><option value="2">Correct C</option><option value="3">Correct D</option></select>
         </div>
@@ -232,7 +239,7 @@
   const db = getFirestore(app);
   const storage = getStorage(app);
 
-  let user = null, profile = null, subscription = null, questions = [];
+  let user = null, profile = null, subscription = null, questions = [], selectedCourse = '';
   let answers = {}, mockMode = false, mockSeconds = 1800, mockInterval = null, countdownInterval = null;
 
   const $ = id => document.getElementById(id);
@@ -316,25 +323,70 @@
     await showSection('studentView');
   }
 
+  function renderCourses(dept = '') {
+    const base = dept ? questions.filter(q => q.department === dept) : questions;
+    const map = new Map();
+    base.forEach(q => {
+      if (!q.course) return;
+      map.set(q.course, (map.get(q.course) || 0) + 1);
+    });
+    const courses = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+
+    $('coursesTitle').textContent = dept ? `📚 ${dept} Courses` : '📚 All Courses';
+    $('courseList').innerHTML =
+      `<button class="course ${selectedCourse === '' ? 'active' : ''}" onclick="setCourseFilter('')"><span>ሁሉም ኮርሶች</span><span>${base.length}</span></button>` +
+      courses.map(([c, count]) =>
+        `<button class="course ${selectedCourse === c ? 'active' : ''}" data-course="${esc(c)}" onclick="setCourseFilter(this.dataset.course)"><span>${esc(c)}</span><span>${count}</span></button>`
+      ).join('');
+  }
+
+  function updateDatalists() {
+    const depts = [...new Set(questions.map(q => q.department).filter(Boolean))].sort();
+    const courses = [...new Set(questions.map(q => q.course).filter(Boolean))].sort();
+    $('deptSuggestions').innerHTML = depts.map(d => `<option value="${esc(d)}"></option>`).join('');
+    $('courseSuggestions').innerHTML = courses.map(c => `<option value="${esc(c)}"></option>`).join('');
+  }
+
   async function loadQuestions() {
     const snap = await getDocs(query(collection(db, 'questions'), orderBy('created_at', 'desc')));
     questions = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(q => q.is_published !== false);
 
-    const depts = [...new Set(questions.map(q => q.department))].sort();
+    const prevDept = $('deptFilter').value;
+    const depts = [...new Set(questions.map(q => q.department).filter(Boolean))].sort();
     $('deptFilter').innerHTML = '<option value="">ሁሉም ዲፓርትመንቶች</option>' + depts.map(d => `<option>${esc(d)}</option>`).join('');
-    const courses = [...new Set(questions.map(q => q.course))].sort();
-    $('courseList').innerHTML = '<button class="course" onclick="setCourseFilter(\'\')">ሁሉም ኮርሶች</button>' +
-      courses.map(c => `<button class="course" data-course="${esc(c)}" onclick="setCourseFilter(this.dataset.course)">${esc(c)}</button>`).join('');
+    if (prevDept && depts.includes(prevDept)) $('deptFilter').value = prevDept;
+    else $('deptFilter').value = '';
 
+    if (selectedCourse && !questions.some(q => q.course === selectedCourse && (!$('deptFilter').value || q.department === $('deptFilter').value))) {
+      selectedCourse = '';
+    }
+
+    renderCourses($('deptFilter').value);
+    updateDatalists();
     renderQuestions();
     if (profile?.role === 'admin') renderAdminQuestions();
   }
 
-  window.setCourseFilter = c => { $('search').value = c; renderQuestions(); };
+  window.onDeptChange = () => {
+    selectedCourse = '';
+    renderCourses($('deptFilter').value);
+    renderQuestions();
+  };
+
+  window.setCourseFilter = c => {
+    selectedCourse = c;
+    renderCourses($('deptFilter').value);
+    renderQuestions();
+  };
 
   function renderQuestions() {
-    const term = $('search').value.toLowerCase(), dept = $('deptFilter').value;
-    const list = questions.filter(q => (!dept || q.department === dept) && `${q.department} ${q.course} ${q.question}`.toLowerCase().includes(term));
+    const term = $('search').value.trim().toLowerCase();
+    const dept = $('deptFilter').value;
+    const list = questions.filter(q =>
+      (!dept || q.department === dept) &&
+      (!selectedCourse || q.course === selectedCourse) &&
+      (!term || `${q.department} ${q.course} ${q.question}`.toLowerCase().includes(term))
+    );
     let freeShown = 0;
     $('questions').innerHTML = list.map(q => {
       const locked = !subscription && profile?.role !== 'admin' && (q.tier === 'vip' || freeShown++ >= FREE_LIMIT);
@@ -417,6 +469,7 @@
       </div>
     `).join('') || '<p class="muted">የክፍያ ጥያቄ የለም።</p>';
 
+    updateDatalists();
     renderAdminQuestions();
     await renderLeaderboard('leaderboard');
   }
