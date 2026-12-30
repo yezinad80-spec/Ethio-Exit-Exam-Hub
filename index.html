@@ -38,6 +38,10 @@
     .auth{max-width:540px;margin:40px auto} .timer{font-size:20px;color:#fde047;font-weight:800}
     .course-box{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
     .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-size:12px;cursor:pointer}
+    .profile-hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border-radius:14px;background:linear-gradient(135deg,#16264a,#221944);border:1px solid var(--line)}
+    .profile-avatar{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;background:var(--blue);color:#061326;flex-shrink:0}
+    .profile-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .profile-section-box{margin-top:12px;padding:12px;border-radius:14px;background:#0a0f1d88;border:1px solid var(--line)}
     @media(max-width:760px){.fields,.fields-3{grid-template-columns:1fr}}
     @media print{
       .nav,.actions,header .stats,#authView,#studentView,#paymentView,#profileView,#supportView,#adminView .panel:not(#reportPanel){display:none!important}
@@ -114,22 +118,41 @@
     </section>
 
     <section id="profileView" class="panel hidden">
-      <h2>👤 የተማሪ ፕሮፋይል</h2>
-      <div class="fields">
-        <input id="profName" placeholder="ሙሉ ስም">
-        <input id="profPhone" placeholder="ስልክ ቁጥር">
-        <select id="profDept" onchange="onProfileDeptChange()"></select>
-        <input id="profEmail" disabled placeholder="Email">
+      <div class="profile-hero">
+        <div class="profile-avatar" id="profAvatar">YM</div>
+        <div style="flex:1;min-width:220px">
+          <div class="actions" style="margin:0;justify-content:flex-start;align-items:center">
+            <h2 id="profCardName" style="margin:0">ተማሪ</h2>
+            <span class="pill" id="profCardBadge">Free</span>
+          </div>
+          <div class="muted" id="profCardEmail">--</div>
+          <div class="profile-meta" id="profCardMeta"></div>
+        </div>
       </div>
-      <div style="margin-top:10px">
-        <b class="muted">የተመረጡ ኮርሶች (በፕሮፋይልዎ ይቀመጣሉ):</b>
-        <div id="profCoursesBox" class="course-box"></div>
+
+      <div class="profile-section-box">
+        <h3>📚 የተመረጡ ዲፓርትመንትና ኮርሶች</h3>
+        <div id="profSelectedList" class="course-box"></div>
       </div>
-      <div class="actions">
-        <button class="btn green" onclick="saveProfile()">ፕሮፋይል አስቀምጥ</button>
-        <button class="btn dark" onclick="showSection('studentView')">ተመለስ</button>
+
+      <div class="profile-section-box">
+        <h3>✏️ ፕሮፋይል አስተካክል</h3>
+        <div class="fields">
+          <input id="profName" placeholder="ሙሉ ስም">
+          <input id="profPhone" placeholder="ስልክ ቁጥር">
+          <select id="profDept" onchange="onProfileDeptChange()"></select>
+          <input id="profEmail" disabled placeholder="Email">
+        </div>
+        <div style="margin-top:10px">
+          <b class="muted">ኮርሶች ምረጥ:</b>
+          <div id="profCoursesBox" class="course-box"></div>
+        </div>
+        <div class="actions">
+          <button class="btn green" onclick="saveProfile()">ፕሮፋይል አስቀምጥ</button>
+          <button class="btn dark" onclick="showSection('studentView')">ተመለስ</button>
+        </div>
+        <p id="profileMsg" class="muted"></p>
       </div>
-      <p id="profileMsg" class="muted"></p>
     </section>
 
     <section id="paymentView" class="panel hidden">
@@ -492,6 +515,28 @@
     await showSection('studentView');
   }
 
+  function renderProfileCard() {
+    const name = profile?.full_name || user?.email || 'ተማሪ';
+    const initials = name.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'U';
+    const dept = profile?.department || subscription?.department || 'አልተመረጠም';
+    const courses = (subscription?.courses && subscription.courses.length)
+      ? subscription.courses
+      : (profile?.courses || []);
+
+    $('profAvatar').textContent = initials;
+    $('profCardName').textContent = name;
+    $('profCardBadge').textContent = subscription ? '👑 VIP Active' : '🔒 Free';
+    $('profCardEmail').textContent = user?.email || '';
+    $('profCardMeta').innerHTML = `
+      <span class="pill">📞 ${esc(profile?.phone || 'ስልክ የለም')}</span>
+      <span class="pill">🏛️ ${esc(dept)}</span>
+    `;
+
+    $('profSelectedList').innerHTML = courses.length
+      ? courses.map(c => `<span class="tag">${esc(c)}</span>`).join('')
+      : '<span class="muted">ምንም ኮርስ አልተመረጠም።</span>';
+  }
+
   function initDeptSelectsForUser() {
     const depts = getAllDepartments();
     const opts = '<option value="">ዲፓርትመንት ምረጥ</option>' + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
@@ -508,6 +553,8 @@
     const payDept = subscription?.department || $('profDept').value || '';
     if (payDept && depts.includes(payDept)) $('payDept').value = payDept;
     renderCourseCheckboxes('payCoursesBox', $('payDept').value, subscription?.courses || profile?.courses || []);
+
+    renderProfileCard();
   }
 
   window.onProfileDeptChange = () => {
@@ -529,6 +576,7 @@
     $('who').textContent = full_name || user.email;
     $('welcome').textContent = 'ሰላም ' + (full_name || 'ተማሪ');
     $('profileMsg').textContent = 'ፕሮፋይልዎ ተቀምጧል።';
+    renderProfileCard();
   };
 
   function isQuestionUnlocked(q) {
