@@ -14,7 +14,7 @@
     .wrap{max-width:1160px;margin:auto;padding:14px}
     header,.panel,.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
     header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(135deg,#0f2447,#1d143d)}
-    h1{font-size:20px;margin:0} h2{font-size:17px;margin:0 0 10px}
+    h1{font-size:20px;margin:0} h2{font-size:17px;margin:0 0 10px} h3{font-size:15px;margin:0 0 8px}
     p,.muted,small{color:var(--muted)} .muted{font-size:13px}
     .stats{display:flex;gap:8px;flex-wrap:wrap}
     .pill,.tag{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;background:#ffffff0d;font-weight:700}
@@ -163,7 +163,7 @@
         <h2>📦 Bulk Import (JSON) — በአንድ ጊዜ ጥያቄዎችን አስገባ</h2>
         <p class="muted">የJSON ፋይል ምረጥ ወይም የጥያቄዎችን JSON array እዚህ ለጥፍ። እያንዳንዱ ንጥል <code>department</code>, <code>course</code>, <code>tier</code>, <code>question</code>, <code>options</code> (4), <code>answer</code> (0-3), <code>explanation</code> ይኑረው።</p>
         <p><input id="bulkJsonFile" type="file" accept=".json,application/json" onchange="loadJsonFile(event)"></p>
-        <textarea id="bulkJsonInput" style="min-height:150px" placeholder='[{"department":"Computer Science","course":"OS","tier":"free","question":"...","options":["A","B","C","D"],"answer":0,"explanation":"..."}]'></textarea>
+        <textarea id="bulkJsonInput" style="min-height:150px" placeholder='[{"department":"Nursing","course":"Fundamentals of Nursing","tier":"free","question":"...","options":["A","B","C","D"],"answer":0,"explanation":"..."}]'></textarea>
         <div class="actions">
           <button class="btn" onclick="bulkImportQuestions()">📤 ወደ Firestore አስገባ</button>
           <button class="btn dark" onclick="document.getElementById('bulkJsonInput').value='';document.getElementById('bulkStatus').textContent=''">አጽዳ</button>
@@ -174,13 +174,15 @@
       <div class="panel">
         <h2 id="qFormTitle">📝 ጥያቄ ጨምር / አርም</h2>
         <input id="qEditId" type="hidden">
-        <datalist id="deptSuggestions"></datalist>
-        <datalist id="courseSuggestions"></datalist>
         <div class="fields">
-          <input id="qDept" list="deptSuggestions" placeholder="Department (ምረጥ ወይም ጻፍ)">
-          <input id="qCourse" list="courseSuggestions" placeholder="Course (ምረጥ ወይም ጻፍ)">
+          <select id="qDept" onchange="onAdminFormDeptChange()"></select>
+          <select id="qCourse" onchange="onAdminFormCourseChange()"></select>
           <select id="qTier"><option value="free">Free</option><option value="vip">VIP</option></select>
           <select id="qAnswer"><option value="0">Correct A</option><option value="1">Correct B</option><option value="2">Correct C</option><option value="3">Correct D</option></select>
+        </div>
+        <div id="customDeptCourseFields" class="fields hidden" style="margin-top:8px">
+          <input id="qDeptCustom" placeholder="አዲስ Department ስም">
+          <input id="qCourseCustom" placeholder="አዲስ Course ስም">
         </div>
         <textarea id="qText" placeholder="ጥያቄ"></textarea>
         <div class="fields">
@@ -192,7 +194,19 @@
           <button class="btn green" onclick="saveQuestion()">ጥያቄ አስቀምጥ</button>
           <button class="btn dark" onclick="resetQuestionForm()">አጽዳ</button>
         </div>
-        <div id="adminQuestionsList" style="margin-top:14px"></div>
+
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <h3>🗂️ የተቀመጡ ጥያቄዎች (ለፍለጋ / ለማረም ብቻ ይታያሉ)</h3>
+        <div class="fields-3">
+          <input id="adminQSearch" placeholder="ጥያቄ ፈልግ..." oninput="renderAdminQuestions()">
+          <select id="adminDeptFilter" onchange="onAdminFilterDeptChange()"><option value="">ዲፓርትመንት ምረጥ</option></select>
+          <select id="adminCourseFilter" onchange="renderAdminQuestions()"><option value="">ኮርስ ምረጥ</option></select>
+        </div>
+        <div class="actions">
+          <button class="btn dark" id="toggleAdminQBtn" onclick="toggleAdminQuestionsList()">ዝርዝር አሳይ</button>
+          <button class="btn dark" onclick="clearAdminQFilters()">ማጣሪያ አጽዳ</button>
+        </div>
+        <div id="adminQuestionsList" class="hidden" style="margin-top:12px"></div>
       </div>
 
       <div class="panel"><h2>🏆 የተማሪ ውጤት / Leaderboard</h2><div id="leaderboard"></div></div>
@@ -238,6 +252,26 @@
   const TELEGRAM_USERNAME = "mehret2112";
   const DEVICE_KEY = "ethio_exit_device_id_v1";
 
+  const DEPT_COURSES = {
+    "Medicine": ["Internal Medicine", "Surgery", "Pediatrics", "Gynecology & Obstetrics", "Community Health"],
+    "Nursing": ["Fundamentals of Nursing", "Medical-Surgical Nursing", "Pediatric Nursing", "Maternity Nursing", "Community Health Nursing"],
+    "Midwifery": ["Obstetrics", "Gynecology", "Neonatal Care", "Antenatal & Postnatal Care"],
+    "Pharmacy": ["Pharmacology", "Pharmaceutics", "Clinical Pharmacy", "Pharmacotherapy", "Medicinal Chemistry"],
+    "Medical Laboratory Science": ["Hematology", "Clinical Chemistry", "Microbiology", "Immunology", "Parasitology"],
+    "Public Health": ["Epidemiology", "Biostatistics", "Health Service Management", "Environmental Health", "Nutrition"],
+    "Anesthesia": ["General Anesthesia", "Regional Anesthesia", "ICU & Critical Care", "Pain Management"],
+    "Dentistry": ["Oral Pathology", "Restorative Dentistry", "Oral Surgery", "Periodontology"],
+    "Physiotherapy": ["Musculoskeletal Rehab", "Neurological Rehab", "Cardiopulmonary Rehab"],
+    "Optometry": ["Ocular Diseases", "Refraction & Optics", "Binocular Vision"],
+    "Medical Radiology Technology": ["Diagnostic Imaging", "CT & MRI", "Radiation Physics"],
+    "Environmental Health": ["Water Quality", "Sanitation & Hygiene", "Occupational Health"],
+    "Nutrition & Dietetics": ["Clinical Nutrition", "Community Nutrition", "Therapeutic Feeding"],
+    "Psychiatry": ["Psychopathology", "Psychopharmacology", "Clinical Psychiatry"],
+    "Occupational Therapy": ["Pediatric OT", "Adult Rehabilitation", "Mental Health OT"],
+    "Computer Science": ["OS", "DBMS", "Networks", "Algorithms", "Software Engineering"],
+    "Civil Engineering": ["Construction Management", "Hydraulics & Hydrology", "Structural Analysis", "Geotechnical"]
+  };
+
   const app = initializeApp(firebaseConfig);
   isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
   const auth = getAuth(app);
@@ -246,9 +280,23 @@
 
   let user = null, profile = null, subscription = null, questions = [], selectedCourse = '';
   let answers = {}, mockMode = false, mockSeconds = 1800, mockInterval = null, countdownInterval = null;
+  let adminQuestionsExpanded = false;
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function getAllDepartments() {
+    return [...new Set([
+      ...Object.keys(DEPT_COURSES),
+      ...questions.map(q => q.department).filter(Boolean)
+    ])].sort((a, b) => a.localeCompare(b));
+  }
+
+  function getCoursesForDept(dept) {
+    const preset = DEPT_COURSES[dept] || [];
+    const fromDb = questions.filter(q => q.department === dept).map(q => q.course).filter(Boolean);
+    return [...new Set([...preset, ...fromDb])].sort((a, b) => a.localeCompare(b));
+  }
 
   function getOrCreateDeviceId() {
     let id = localStorage.getItem(DEVICE_KEY);
@@ -352,7 +400,6 @@
     profile = uSnap.exists() ? { id: u.uid, ...uSnap.data() } : { id: u.uid, full_name: u.email, role: 'student' };
     const isAdmin = profile.role === 'admin';
 
-    // Device Lock enforcement for students (first login binds this device_id)
     if (!isAdmin) {
       const currentDeviceId = getOrCreateDeviceId();
       if (!profile.device_id) {
@@ -401,20 +448,13 @@
     }
   }
 
-  function updateDatalists() {
-    const depts = [...new Set(questions.map(q => q.department).filter(Boolean))].sort();
-    const courses = [...new Set(questions.map(q => q.course).filter(Boolean))].sort();
-    $('deptSuggestions').innerHTML = depts.map(d => `<option value="${esc(d)}"></option>`).join('');
-    $('courseSuggestions').innerHTML = courses.map(c => `<option value="${esc(c)}"></option>`).join('');
-  }
-
   async function loadQuestions() {
     const snap = await getDocs(query(collection(db, 'questions'), orderBy('created_at', 'desc')));
     questions = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(q => q.is_published !== false);
 
     const prevDept = $('deptFilter').value;
-    const depts = [...new Set(questions.map(q => q.department).filter(Boolean))].sort();
-    $('deptFilter').innerHTML = '<option value="">ሁሉም ዲፓርትመንቶች</option>' + depts.map(d => `<option>${esc(d)}</option>`).join('');
+    const depts = getAllDepartments();
+    $('deptFilter').innerHTML = '<option value="">ሁሉም ዲፓርትመንቶች</option>' + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
     if (prevDept && depts.includes(prevDept)) $('deptFilter').value = prevDept;
     else $('deptFilter').value = '';
 
@@ -423,9 +463,12 @@
     }
 
     renderCourses($('deptFilter').value);
-    updateDatalists();
     renderQuestions();
-    if (profile?.role === 'admin') renderAdminQuestions();
+    if (profile?.role === 'admin') {
+      populateAdminFormSelects($('qDept').value, $('qCourse').value);
+      syncAdminFilterSelects();
+      renderAdminQuestions();
+    }
   }
 
   window.onDeptChange = () => {
@@ -545,7 +588,8 @@
         <td>${u.device_id ? `<button class="btn dark" onclick="resetUserDevice('${u.id}')">Reset Device</button>` : '-'}</td>
       </tr>`).join('') + `</tbody></table>`;
 
-    updateDatalists();
+    populateAdminFormSelects($('qDept').value, $('qCourse').value);
+    syncAdminFilterSelects();
     renderAdminQuestions();
     await renderLeaderboard('leaderboard');
   }
@@ -624,18 +668,118 @@
     await loadAdmin();
   };
 
+  function populateAdminFormSelects(selectedDept = '', selectedCourseVal = '') {
+    const depts = getAllDepartments();
+    $('qDept').innerHTML =
+      '<option value="">ዲፓርትመንት ምረጥ</option>' +
+      depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('') +
+      '<option value="__custom__">+ አዲስ ዲፓርትመንት / ኮርስ</option>';
+
+    if (selectedDept && depts.includes(selectedDept)) {
+      $('qDept').value = selectedDept;
+    } else if (selectedDept) {
+      $('qDept').value = '__custom__';
+      $('qDeptCustom').value = selectedDept;
+    }
+    onAdminFormDeptChange(selectedCourseVal);
+  }
+
+  window.onAdminFormDeptChange = (preselectCourse = '') => {
+    const dept = $('qDept').value;
+    const isCustom = dept === '__custom__';
+    $('customDeptCourseFields').classList.toggle('hidden', !isCustom);
+    if (isCustom) {
+      $('qCourse').innerHTML = '<option value="__custom__">በታች ያስገቡ</option>';
+      if (preselectCourse) $('qCourseCustom').value = preselectCourse;
+      return;
+    }
+    const courses = getCoursesForDept(dept);
+    $('qCourse').innerHTML =
+      '<option value="">ኮርስ ምረጥ</option>' +
+      courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') +
+      '<option value="__custom__">+ አዲስ ኮርስ</option>';
+    if (preselectCourse && courses.includes(preselectCourse)) {
+      $('qCourse').value = preselectCourse;
+    }
+  };
+
+  window.onAdminFormCourseChange = () => {
+    if ($('qCourse').value === '__custom__') {
+      $('customDeptCourseFields').classList.remove('hidden');
+    }
+  };
+
+  function syncAdminFilterSelects() {
+    const depts = getAllDepartments();
+    const prevDept = $('adminDeptFilter').value;
+    $('adminDeptFilter').innerHTML =
+      '<option value="">ሁሉም ዲፓርትመንቶች</option>' +
+      depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    if (prevDept && depts.includes(prevDept)) $('adminDeptFilter').value = prevDept;
+    onAdminFilterDeptChange(false);
+  }
+
+  window.onAdminFilterDeptChange = (shouldRender = true) => {
+    const dept = $('adminDeptFilter').value;
+    const courses = dept
+      ? getCoursesForDept(dept)
+      : [...new Set(questions.map(q => q.course).filter(Boolean))].sort();
+    const prevCourse = $('adminCourseFilter').value;
+    $('adminCourseFilter').innerHTML =
+      '<option value="">ሁሉም ኮርሶች</option>' +
+      courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (prevCourse && courses.includes(prevCourse)) $('adminCourseFilter').value = prevCourse;
+    if (shouldRender) renderAdminQuestions();
+  };
+
+  window.toggleAdminQuestionsList = () => {
+    adminQuestionsExpanded = !adminQuestionsExpanded;
+    $('toggleAdminQBtn').textContent = adminQuestionsExpanded ? 'ዝርዝር ደብቅ' : 'ዝርዝር አሳይ';
+    renderAdminQuestions();
+  };
+
+  window.clearAdminQFilters = () => {
+    $('adminQSearch').value = '';
+    $('adminDeptFilter').value = '';
+    $('adminCourseFilter').value = '';
+    adminQuestionsExpanded = false;
+    $('toggleAdminQBtn').textContent = 'ዝርዝር አሳይ';
+    renderAdminQuestions();
+  };
+
   function renderAdminQuestions() {
-    $('adminQuestionsList').innerHTML = `<table class="table"><thead><tr><th>Dept / Course</th><th>Tier</th><th>Question</th><th>Action</th></tr></thead><tbody>` +
-      questions.map(q => `<tr>
-        <td><b>${esc(q.department)}</b><br><span class="muted">${esc(q.course)}</span></td>
-        <td>${esc(q.tier || 'free')}</td><td>${esc(q.question)}</td>
-        <td><button class="btn dark" onclick="editQuestion('${q.id}')">Edit</button> <button class="btn red" onclick="deleteQuestion('${q.id}')">Delete</button></td>
-      </tr>`).join('') + `</tbody></table>`;
+    const term = ($('adminQSearch')?.value || '').trim().toLowerCase();
+    const dept = $('adminDeptFilter')?.value || '';
+    const course = $('adminCourseFilter')?.value || '';
+    const hasFilter = Boolean(term || dept || course || adminQuestionsExpanded);
+
+    if (!hasFilter) {
+      $('adminQuestionsList').classList.add('hidden');
+      $('adminQuestionsList').innerHTML = '';
+      return;
+    }
+
+    const filtered = questions.filter(q =>
+      (!dept || q.department === dept) &&
+      (!course || q.course === course) &&
+      (!term || `${q.department} ${q.course} ${q.question}`.toLowerCase().includes(term))
+    );
+
+    $('adminQuestionsList').classList.remove('hidden');
+    $('adminQuestionsList').innerHTML = filtered.length
+      ? `<table class="table"><thead><tr><th>Dept / Course</th><th>Tier</th><th>Question</th><th>Action</th></tr></thead><tbody>` +
+        filtered.map(q => `<tr>
+          <td><b>${esc(q.department)}</b><br><span class="muted">${esc(q.course)}</span></td>
+          <td>${esc(q.tier || 'free')}</td><td>${esc(q.question)}</td>
+          <td><button class="btn dark" onclick="editQuestion('${q.id}')">Edit</button> <button class="btn red" onclick="deleteQuestion('${q.id}')">Delete</button></td>
+        </tr>`).join('') + `</tbody></table>`
+      : '<p class="muted">የተዛመደ ጥያቄ አልተገኘም።</p>';
   }
 
   window.editQuestion = (id) => {
     const q = questions.find(x => x.id === id); if (!q) return;
-    $('qEditId').value = q.id; $('qDept').value = q.department; $('qCourse').value = q.course;
+    $('qEditId').value = q.id;
+    populateAdminFormSelects(q.department, q.course);
     $('qTier').value = q.tier || 'free'; $('qAnswer').value = q.answer; $('qText').value = q.question;
     [0, 1, 2, 3].forEach(i => $('o' + i).value = q.options?.[i] || '');
     $('qExplain').value = q.explanation || ''; $('qFormTitle').textContent = '✏️ ጥያቄ አርም';
@@ -643,13 +787,17 @@
 
   window.resetQuestionForm = () => {
     $('qEditId').value = '';
-    ['qDept', 'qCourse', 'qText', 'qExplain', 'o0', 'o1', 'o2', 'o3'].forEach(id => $(id).value = '');
+    ['qDeptCustom', 'qCourseCustom', 'qText', 'qExplain', 'o0', 'o1', 'o2', 'o3'].forEach(id => $(id).value = '');
+    $('customDeptCourseFields').classList.add('hidden');
+    populateAdminFormSelects('', '');
     $('qFormTitle').textContent = '📝 ጥያቄ ጨምር / አርም';
   };
 
   window.saveQuestion = async () => {
+    const deptVal = $('qDept').value === '__custom__' ? $('qDeptCustom').value.trim() : $('qDept').value.trim();
+    const courseVal = $('qCourse').value === '__custom__' ? $('qCourseCustom').value.trim() : $('qCourse').value.trim();
     const options = [0, 1, 2, 3].map(i => $('o' + i).value.trim());
-    const payload = { department: $('qDept').value.trim(), course: $('qCourse').value.trim(), tier: $('qTier').value, question: $('qText').value.trim(), options, answer: Number($('qAnswer').value), explanation: $('qExplain').value.trim(), is_published: true };
+    const payload = { department: deptVal, course: courseVal, tier: $('qTier').value, question: $('qText').value.trim(), options, answer: Number($('qAnswer').value), explanation: $('qExplain').value.trim(), is_published: true };
     if (!payload.department || !payload.course || !payload.question || options.some(x => !x)) return alert('ሁሉንም የጥያቄ መስኮች ይሙሉ።');
     const editId = $('qEditId').value;
     if (editId) await updateDoc(doc(db, 'questions', editId), payload);
