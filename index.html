@@ -42,6 +42,9 @@
     .profile-avatar{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;background:var(--blue);color:#061326;flex-shrink:0}
     .profile-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
     .profile-section-box{margin-top:12px;padding:12px;border-radius:14px;background:#0a0f1d88;border:1px solid var(--line)}
+    .badge-active{color:#4ade80;font-weight:800}
+    .badge-pending{color:#facc15;font-weight:800}
+    .badge-rejected{color:#f87171;font-weight:800}
     @media(max-width:760px){.fields,.fields-3{grid-template-columns:1fr}}
     @media print{
       .nav,.actions,header .stats,#authView,#studentView,#paymentView,#profileView,#supportView,#adminView .panel:not(#reportPanel){display:none!important}
@@ -54,11 +57,12 @@
   <header>
     <div>
       <h1>🎓 Ethio University Exit Exam Hub</h1>
-      <p class="muted">የዩኒቨርሲቲ Exit Exam ዝግጅት • Firebase Free & VIP (500 ብር / 30 ቀን)</p>
+      <p class="muted">የዩኒቨርሲቲ Exit Exam ዝግጅት • Firebase Free & VIP (500 ብር / 30 ቀን • 20% Referral)</p>
     </div>
     <div class="stats">
       <span class="pill" id="who">Guest</span>
       <span class="pill" id="vipState">Free</span>
+      <span class="pill" id="commPill">💰 0 ብር</span>
       <span class="pill" id="vipCountdown">--</span>
     </div>
   </header>
@@ -70,6 +74,9 @@
       <input id="authEmail" type="email" placeholder="Email">
       <input id="authPhone" placeholder="ስልክ ቁጥር">
       <input id="authPass" type="password" placeholder="Password (ቢያንስ 6 ፊደል)">
+    </div>
+    <div style="margin-top:8px">
+      <input id="authRefCode" placeholder="የጋባዥ Referral ID / ኮድ (ካለ)">
     </div>
     <div class="actions">
       <button class="btn green" onclick="signUp()">መመዝገብ</button>
@@ -124,10 +131,41 @@
           <div class="actions" style="margin:0;justify-content:flex-start;align-items:center">
             <h2 id="profCardName" style="margin:0">ተማሪ</h2>
             <span class="pill" id="profCardBadge">Free</span>
+            <span class="pill" id="profCardId">ID: --</span>
           </div>
           <div class="muted" id="profCardEmail">--</div>
           <div class="profile-meta" id="profCardMeta"></div>
         </div>
+      </div>
+
+      <div class="profile-section-box">
+        <h3>🔗 የእኔ Referral Link & 20% ኮሚሽን</h3>
+        <div class="fields">
+          <input id="myRefLink" readonly>
+          <button class="btn" onclick="copyRefLink()">📋 ሊንክ ቅዳ</button>
+        </div>
+        <div id="myReferralStats" class="notice" style="margin-top:10px"></div>
+        <div id="myReferralList"></div>
+      </div>
+
+      <div class="profile-section-box">
+        <h3>💸 Withdrawal (ዝቅተኛ 500 ብር)</h3>
+        <p class="muted">ሊወጣ የሚችል ኮሚሽን <b>500 ብር እና ከዚያ በላይ</b> ከሆነ ብቻ ማውጣት ይቻላል።</p>
+        <div class="fields">
+          <select id="wdMethod">
+            <option value="Telebirr">Telebirr</option>
+            <option value="CBE">CBE</option>
+            <option value="Other">Other</option>
+          </select>
+          <input id="wdAccount" placeholder="ስልክ ቁጥር / የባንክ አካውንት ቁጥር">
+          <input id="wdHolder" placeholder="የአካውንት ባለቤት ሙሉ ስም">
+          <input id="wdAmount" type="number" min="500" step="1" placeholder="የሚወጣ መጠን (ቢያንስ 500 ብር)">
+        </div>
+        <div class="actions">
+          <button class="btn gold" id="wdSubmitBtn" onclick="requestWithdrawal()">📤 Withdrawal ጠይቅ</button>
+        </div>
+        <p id="wdMsg" class="muted"></p>
+        <div id="myWithdrawals" style="margin-top:10px"></div>
       </div>
 
       <div class="profile-section-box">
@@ -223,6 +261,16 @@
         <div id="adminStats" class="stats" style="margin-top:10px"></div>
       </div>
 
+      <div class="panel">
+        <h2>💸 የኮሚሽን Withdrawal ጥያቄዎች (ከአካውንትህ አስተላልፍና አጽድቅ)</h2>
+        <div id="adminWithdrawals"></div>
+      </div>
+
+      <div class="panel">
+        <h2>🤝 Referral & Commission (20% — Active Tracking)</h2>
+        <div id="adminReferrals"></div>
+      </div>
+
       <div class="panel"><h2>💳 የክፍያ ጥያቄዎችና ደረሰኞች</h2><div id="adminPayments"></div></div>
 
       <div class="panel"><h2>🆘 የተማሪዎች የችግር ጥቆማዎች (Accept / Reject)</h2><div id="adminTickets"></div></div>
@@ -304,7 +352,7 @@
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import {
     getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc,
-    updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp, Timestamp
+    updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp, Timestamp, increment
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
   import {
     getStorage, ref, uploadBytes, getDownloadURL
@@ -321,6 +369,8 @@
   };
 
   const PRICE_BIRR = 500;
+  const MIN_WITHDRAW_BIRR = 500;
+  const COMMISSION_RATE = 0.20;
   const FREE_LIMIT = 3;
   const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
   const TELEGRAM_USERNAME = "mehret2112";
@@ -359,6 +409,28 @@
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  const urlRefCode = (new URLSearchParams(window.location.search).get('ref') || '').trim().toUpperCase();
+  if (urlRefCode && $('authRefCode')) $('authRefCode').value = urlRefCode;
+
+  function generateRefCode(uid = '') {
+    const base = uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase();
+    const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+    return `REF${base}${rand}`;
+  }
+
+  function getReferralLink(refCode) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('ref', refCode);
+    return url.toString();
+  }
+
+  window.copyRefLink = async () => {
+    const val = $('myRefLink')?.value || '';
+    if (!val) return;
+    try { await navigator.clipboard.writeText(val); alert('Referral Link ተቀድቷል።'); }
+    catch { $('myRefLink').select(); document.execCommand('copy'); alert('Referral Link ተቀድቷል።'); }
+  };
 
   function getAllDepartments() {
     return [...new Set([...Object.keys(DEPT_COURSES), ...questions.map(q => q.department).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
@@ -414,6 +486,7 @@
     $('nav').classList.add('hidden');
     $('who').textContent = 'Guest';
     $('vipState').textContent = 'Free';
+    $('commPill').textContent = '💰 0 ብር';
     $('vipCountdown').textContent = '--';
     if (msg) $('authMsg').textContent = msg;
   }
@@ -425,16 +498,43 @@
 
   window.signUp = async () => {
     const name = $('authName').value.trim(), email = $('authEmail').value.trim(), phone = $('authPhone').value.trim(), pass = $('authPass').value;
+    const inviterCode = ($('authRefCode')?.value || '').trim().toUpperCase();
     if (!name || !email || !phone || pass.length < 6) return $('authMsg').textContent = 'ሁሉንም መስኮች ይሙሉ፤ password ቢያንስ 6 ፊደል ይሁን።';
     try {
       await setPersistence(auth, browserSessionPersistence);
       const cred = await createUserWithEmailAndPassword(auth, email, pass);
       const deviceId = getOrCreateDeviceId();
+      const myRefCode = generateRefCode(cred.user.uid);
+
+      let referrerUid = '';
+      let referrerName = '';
+      if (inviterCode) {
+        const refSnap = await getDocs(query(collection(db, 'users'), where('ref_code', '==', inviterCode), limit(1)));
+        if (!refSnap.empty) {
+          const refDoc = refSnap.docs[0];
+          referrerUid = refDoc.id;
+          referrerName = refDoc.data().full_name || refDoc.data().email || inviterCode;
+        }
+      }
+
       await setDoc(doc(db, 'users', cred.user.uid), {
         full_name: name, email, phone, role: 'student',
         department: '', courses: [],
+        ref_code: myRefCode, referred_by: inviterCode || '', referrer_uid: referrerUid,
+        commission_earned: 0, commission_available: 0,
         device_id: deviceId, device_locked_at: serverTimestamp(), created_at: serverTimestamp()
       });
+
+      if (referrerUid && referrerUid !== cred.user.uid) {
+        await addDoc(collection(db, 'referrals'), {
+          referrer_uid: referrerUid, referrer_name: referrerName, referrer_code: inviterCode,
+          referred_uid: cred.user.uid, referred_name: name, referred_email: email,
+          amount: PRICE_BIRR, commission_rate: COMMISSION_RATE,
+          commission_amount: Math.round(PRICE_BIRR * COMMISSION_RATE),
+          status: 'pending', created_at: serverTimestamp()
+        });
+      }
+
       $('authMsg').textContent = 'ምዝገባው ተሳክቷል። መለያዎ በዚህ ስልክ ተቆልፏል።';
     } catch (e) { $('authMsg').textContent = e.message; }
   };
@@ -500,12 +600,21 @@
       }
     }
 
+    const updates = {};
+    if (!profile.ref_code) { updates.ref_code = generateRefCode(u.uid); profile.ref_code = updates.ref_code; }
+    if (profile.commission_available === undefined) {
+      updates.commission_available = Number(profile.commission_earned || 0);
+      profile.commission_available = updates.commission_available;
+    }
+    if (Object.keys(updates).length) await setDoc(uRef, updates, { merge: true });
+
     $('authView').classList.add('hidden');
     $('appView').classList.remove('hidden');
     $('nav').classList.remove('hidden');
 
     $('who').textContent = profile.full_name || u.email;
     $('welcome').textContent = 'ሰላም ' + (profile.full_name || 'ተማሪ');
+    $('commPill').textContent = `💰 ${Number(profile.commission_available || 0).toLocaleString()} ብር`;
     $('navAdmin').classList.toggle('hidden', !isAdmin);
 
     await refreshSubscription(u.uid);
@@ -515,6 +624,84 @@
     await showSection('studentView');
   }
 
+  async function renderMyReferralsAndWithdrawals() {
+    if (!user) return;
+    const [refSnap, wdSnap] = await Promise.all([
+      getDocs(query(collection(db, 'referrals'), where('referrer_uid', '==', user.uid))),
+      getDocs(query(collection(db, 'withdrawals'), where('user_id', '==', user.uid)))
+    ]);
+    const refRows = refSnap.docs.map(d => d.data()).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    const wdRows = wdSnap.docs.map(d => d.data()).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+
+    const activeCount = refRows.filter(r => r.status === 'active').length;
+    const earnedTotal = Number(profile?.commission_earned || 0);
+    const avail = Number(profile?.commission_available ?? earnedTotal);
+
+    $('commPill').textContent = `💰 ${avail.toLocaleString()} ብር`;
+    $('myReferralStats').innerHTML =
+      `<b>ID:</b> ${esc(profile?.ref_code || '--')} • ` +
+      `<b>Active Referrals:</b> <span class="badge-active">${activeCount}</span> • ` +
+      `<b>ጠቅላላ ኮሚሽን:</b> ${earnedTotal.toLocaleString()} ብር • ` +
+      `<b>ሊወጣ የሚችል:</b> <b>${avail.toLocaleString()} ብር</b>`;
+
+    $('myReferralList').innerHTML = refRows.length
+      ? `<table class="table"><thead><tr><th>ተጋባዥ</th><th>ክፍያ</th><th>20% ኮሚሽን</th><th>ሁኔታ</th></tr></thead><tbody>` +
+        refRows.map(r => `<tr>
+          <td>${esc(r.referred_name || r.referred_email || r.referred_uid)}</td>
+          <td>${Number(r.amount || PRICE_BIRR)} ብር</td>
+          <td><b>${Number(r.commission_amount || 100)} ብር</b></td>
+          <td class="${r.status === 'active' ? 'badge-active' : 'badge-pending'}">${esc(r.status)}</td>
+        </tr>`).join('') + `</tbody></table>`
+      : '<p class="muted">ገና የተጋበዘ ሰው የለም።</p>';
+
+    const canWithdraw = avail >= MIN_WITHDRAW_BIRR;
+    $('wdSubmitBtn').disabled = !canWithdraw;
+    $('wdMsg').textContent = canWithdraw
+      ? `ዝቅተኛ ገደብ (500 ብር) አልፈዋል። እስከ ${avail.toLocaleString()} ብር ማውጣት ይችላሉ።`
+      : `ገና 500 ብር አልሞላም (አሁን ያለው: ${avail.toLocaleString()} ብር)።`;
+
+    $('myWithdrawals').innerHTML = wdRows.length
+      ? `<table class="table"><thead><tr><th>ዘዴ</th><th>አካውንት</th><th>መጠን</th><th>ሁኔታ</th></tr></thead><tbody>` +
+        wdRows.map(w => `<tr>
+          <td>${esc(w.method)}</td>
+          <td>${esc(w.account)} (${esc(w.holder || '')})</td>
+          <td><b>${Number(w.amount)} ብር</b></td>
+          <td class="${w.status === 'paid' ? 'badge-active' : w.status === 'rejected' ? 'badge-rejected' : 'badge-pending'}">${esc(w.status)}</td>
+        </tr>`).join('') + `</tbody></table>`
+      : '<p class="muted">የWithdrawal ታሪክ የለም።</p>';
+  }
+
+  window.requestWithdrawal = async () => {
+    const avail = Number(profile?.commission_available ?? profile?.commission_earned ?? 0);
+    const method = $('wdMethod').value;
+    const account = $('wdAccount').value.trim();
+    const holder = $('wdHolder').value.trim();
+    const amount = Number($('wdAmount').value);
+
+    if (avail < MIN_WITHDRAW_BIRR) return $('wdMsg').textContent = 'ማውጣት የሚቻለው ከ500 ብር ጀምሮ ነው።';
+    if (!account || !holder) return $('wdMsg').textContent = 'የአካውንት ቁጥር እና የባለቤት ስም ያስገቡ።';
+    if (!Number.isFinite(amount) || amount < MIN_WITHDRAW_BIRR) return $('wdMsg').textContent = 'ዝቅተኛው የWithdrawal መጠን 500 ብር ነው።';
+    if (amount > avail) return $('wdMsg').textContent = `ከሚገኝ ኮሚሽን (${avail} ብር) መብለጥ አይችልም።`;
+
+    try {
+      await addDoc(collection(db, 'withdrawals'), {
+        user_id: user.uid,
+        student_name: profile?.full_name || user.email,
+        ref_code: profile?.ref_code || '',
+        method, account, holder, amount,
+        status: 'pending',
+        created_at: serverTimestamp()
+      });
+      const nextAvail = avail - amount;
+      await updateDoc(doc(db, 'users', user.uid), { commission_available: nextAvail });
+      profile.commission_available = nextAvail;
+      $('wdAccount').value = ''; $('wdHolder').value = ''; $('wdAmount').value = '';
+      $('wdMsg').textContent = 'Withdrawal ጥያቄዎ ወደ አድሚን ተልኳል። ከአካውንት ሲተላለፍ ይጸድቃል።';
+      renderProfileCard();
+      await renderMyReferralsAndWithdrawals();
+    } catch (e) { $('wdMsg').textContent = e.message; }
+  };
+
   function renderProfileCard() {
     const name = profile?.full_name || user?.email || 'ተማሪ';
     const initials = name.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'U';
@@ -522,15 +709,19 @@
     const courses = (subscription?.courses && subscription.courses.length)
       ? subscription.courses
       : (profile?.courses || []);
+    const avail = Number(profile?.commission_available ?? profile?.commission_earned ?? 0);
 
     $('profAvatar').textContent = initials;
     $('profCardName').textContent = name;
     $('profCardBadge').textContent = subscription ? '👑 VIP Active' : '🔒 Free';
+    $('profCardId').textContent = `ID: ${profile?.ref_code || '--'}`;
     $('profCardEmail').textContent = user?.email || '';
     $('profCardMeta').innerHTML = `
       <span class="pill">📞 ${esc(profile?.phone || 'ስልክ የለም')}</span>
       <span class="pill">🏛️ ${esc(dept)}</span>
+      <span class="pill">💰 ሊወጣ የሚችል: ${avail.toLocaleString()} ብር</span>
     `;
+    $('myRefLink').value = getReferralLink(profile?.ref_code || '');
 
     $('profSelectedList').innerHTML = courses.length
       ? courses.map(c => `<span class="tag">${esc(c)}</span>`).join('')
@@ -557,14 +748,8 @@
     renderProfileCard();
   }
 
-  window.onProfileDeptChange = () => {
-    renderCourseCheckboxes('profCoursesBox', $('profDept').value, []);
-  };
-
-  window.onPayDeptChange = () => {
-    renderCourseCheckboxes('payCoursesBox', $('payDept').value, []);
-    syncTelegramLink();
-  };
+  window.onProfileDeptChange = () => renderCourseCheckboxes('profCoursesBox', $('profDept').value, []);
+  window.onPayDeptChange = () => { renderCourseCheckboxes('payCoursesBox', $('payDept').value, []); syncTelegramLink(); };
 
   window.saveProfile = async () => {
     const full_name = $('profName').value.trim();
@@ -662,7 +847,7 @@
     $(id).classList.remove('hidden');
     if (user) await refreshSubscription(user.uid);
     if (id === 'studentView') renderQuestions();
-    if (id === 'profileView') initDeptSelectsForUser();
+    if (id === 'profileView') { initDeptSelectsForUser(); await renderMyReferralsAndWithdrawals(); }
     if (id === 'paymentView') { initDeptSelectsForUser(); syncTelegramLink(); await loadMyPayments(); }
     if (id === 'supportView') await loadMyTickets();
     if (id === 'resultsView') await showResults();
@@ -741,26 +926,55 @@
 
   async function loadAdmin() {
     if (profile?.role !== 'admin') return;
-    const [usersSnap, paySnap, subSnap, ticketSnap] = await Promise.all([
+    const [usersSnap, paySnap, subSnap, ticketSnap, refSnap, wdSnap] = await Promise.all([
       getDocs(collection(db, 'users')),
       getDocs(collection(db, 'payments')),
       getDocs(collection(db, 'subscriptions')),
-      getDocs(collection(db, 'support_tickets'))
+      getDocs(collection(db, 'support_tickets')),
+      getDocs(collection(db, 'referrals')),
+      getDocs(collection(db, 'withdrawals'))
     ]);
     const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const payments = paySnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
     const tickets = ticketSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    const referrals = refSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    const withdrawals = wdSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
     const activeSubs = subSnap.docs.map(d => d.data()).filter(s => s.status === 'active' && (s.expires_at?.toMillis?.() || 0) > Date.now());
     const totalRevenue = payments.filter(p => p.status === 'approved').reduce((s, p) => s + Number(p.amount || 0), 0);
-    const pendingCount = payments.filter(p => p.status === 'pending').length;
+    const totalComm = referrals.filter(r => r.status === 'active').reduce((s, r) => s + Number(r.commission_amount || 0), 0);
+    const pendingWd = withdrawals.filter(w => w.status === 'pending').length;
 
     $('adminStats').innerHTML = `
       <span class="pill">ተማሪዎች: ${usersSnap.size}</span>
       <span class="pill">Active VIP: ${activeSubs.length}</span>
-      <span class="pill">Pending Pay: ${pendingCount}</span>
-      <span class="pill">Tickets: ${tickets.filter(t => t.status === 'pending').length}</span>
+      <span class="pill">Pending WD: ${pendingWd}</span>
+      <span class="pill">20% ኮሚሽን: ${totalComm.toLocaleString()} ብር</span>
       <span class="pill">ጠቅላላ ገቢ: ${totalRevenue.toLocaleString()} ብር</span>
     `;
+
+    $('adminWithdrawals').innerHTML = withdrawals.length
+      ? `<table class="table"><thead><tr><th>ተማሪ (ID)</th><th>ዘዴ & አካውንት</th><th>መጠን</th><th>ሁኔታ</th><th>Action</th></tr></thead><tbody>` +
+        withdrawals.map(w => `<tr>
+          <td><b>${esc(w.student_name || w.user_id)}</b><br><span class="muted">${esc(w.ref_code || '')}</span></td>
+          <td><b>${esc(w.method)}</b> • ${esc(w.account)}<br><span class="muted">${esc(w.holder || '')}</span></td>
+          <td><b>${Number(w.amount)} ብር</b></td>
+          <td class="${w.status === 'paid' ? 'badge-active' : w.status === 'rejected' ? 'badge-rejected' : 'badge-pending'}">${esc(w.status)}</td>
+          <td>${w.status === 'pending'
+            ? `<button class="btn green" onclick="markWithdrawalPaid('${w.id}')">Mark Paid</button> <button class="btn red" onclick="rejectWithdrawal('${w.id}')">Reject & Refund</button>`
+            : '-'}</td>
+        </tr>`).join('') + `</tbody></table>`
+      : '<p class="muted">የWithdrawal ጥያቄ የለም።</p>';
+
+    $('adminReferrals').innerHTML = referrals.length
+      ? `<table class="table"><thead><tr><th>ጋባዥ (ID)</th><th>የተጋበዘ ሰው</th><th>ክፍያ</th><th>20% ኮሚሽን</th><th>ሁኔታ</th></tr></thead><tbody>` +
+        referrals.map(r => `<tr>
+          <td><b>${esc(r.referrer_name || r.referrer_uid)}</b><br><span class="muted">${esc(r.referrer_code || '')}</span></td>
+          <td>${esc(r.referred_name || r.referred_email || r.referred_uid)}</td>
+          <td>${Number(r.amount || PRICE_BIRR)} ብር</td>
+          <td><b>${Number(r.commission_amount || 100)} ብር</b></td>
+          <td class="${r.status === 'active' ? 'badge-active' : 'badge-pending'}">${esc(r.status)}</td>
+        </tr>`).join('') + `</tbody></table>`
+      : '<p class="muted">የሪፈራል መዝገብ የለም።</p>';
 
     $('adminPayments').innerHTML = payments.map(p => `
       <div class="q">
@@ -784,10 +998,11 @@
       </div>
     `).join('') || '<p class="muted">የችግር ጥቆማ የለም።</p>';
 
-    $('adminDevices').innerHTML = `<table class="table"><thead><tr><th>ተማሪ</th><th>Role</th><th>Device ID</th><th>Action</th></tr></thead><tbody>` +
+    $('adminDevices').innerHTML = `<table class="table"><thead><tr><th>ተማሪ</th><th>Ref ID</th><th>Available</th><th>Device ID</th><th>Action</th></tr></thead><tbody>` +
       users.map(u => `<tr>
         <td><b>${esc(u.full_name || u.email || u.id)}</b><br><span class="muted">${esc(u.phone || '')}</span></td>
-        <td>${esc(u.role || 'student')}</td>
+        <td><code>${esc(u.ref_code || '-')}</code></td>
+        <td><b>${Number(u.commission_available ?? u.commission_earned ?? 0)} ብር</b></td>
         <td><code>${esc(u.device_id || 'Not locked')}</code></td>
         <td>${u.device_id ? `<button class="btn dark" onclick="resetUserDevice('${u.id}')">Reset Device</button>` : '-'}</td>
       </tr>`).join('') + `</tbody></table>`;
@@ -797,6 +1012,25 @@
     renderAdminQuestions();
     await renderLeaderboard('leaderboard');
   }
+
+  window.markWithdrawalPaid = async (wdId) => {
+    if (!confirm('ከአካውንትዎ አስተላልፈው ይህን Withdrawal እንደተከፈለ (Paid) ማረጋገጥ ይፈልጋሉ?')) return;
+    await updateDoc(doc(db, 'withdrawals', wdId), { status: 'paid', paid_at: serverTimestamp() });
+    await loadAdmin();
+  };
+
+  window.rejectWithdrawal = async (wdId) => {
+    if (!confirm('ይህን Withdrawal ውድቅ አድርገው ገንዘቡን ወደ ተማሪው መመለስ ይፈልጋሉ?')) return;
+    const wRef = doc(db, 'withdrawals', wdId);
+    const wSnap = await getDoc(wRef);
+    if (!wSnap.exists()) return;
+    const w = wSnap.data();
+    await updateDoc(wRef, { status: 'rejected', rejected_at: serverTimestamp() });
+    if (w.user_id) {
+      await updateDoc(doc(db, 'users', w.user_id), { commission_available: increment(Number(w.amount || 0)) });
+    }
+    await loadAdmin();
+  };
 
   window.reviewTicket = async (ticketId, status) => {
     await updateDoc(doc(db, 'support_tickets', ticketId), { status, reviewed_at: serverTimestamp() });
@@ -864,8 +1098,25 @@
     if (p.department || (p.courses && p.courses.length)) {
       await setDoc(doc(db, 'users', p.user_id), { department: p.department || '', courses: p.courses || [] }, { merge: true });
     }
+
+    const refSnap = await getDocs(query(collection(db, 'referrals'), where('referred_uid', '==', p.user_id), where('status', '==', 'pending')));
+    const commAmount = Math.round(Number(p.amount || PRICE_BIRR) * COMMISSION_RATE);
+    for (const rDoc of refSnap.docs) {
+      const rData = rDoc.data();
+      await updateDoc(doc(db, 'referrals', rDoc.id), {
+        status: 'active', payment_id: payId, amount: Number(p.amount || PRICE_BIRR),
+        commission_amount: commAmount, activated_at: serverTimestamp()
+      });
+      if (rData.referrer_uid) {
+        await updateDoc(doc(db, 'users', rData.referrer_uid), {
+          commission_earned: increment(commAmount),
+          commission_available: increment(commAmount)
+        });
+      }
+    }
+
     if (user && user.uid === p.user_id) { await refreshSubscription(user.uid); renderQuestions(); }
-    alert('ክፍያው ጸድቋል። VIP በተመረጠው ዲፓርትመንት/ኮርስ ለ30 ቀን ተከፍቷል።');
+    alert('ክፍያው ጸድቋል። VIP ተከፍቷል፤ ሪፈራል ካለ 20% ኮሚሽን አክቲቭ ሆኗል።');
     await loadAdmin();
   };
 
