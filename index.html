@@ -31,14 +31,16 @@
     .option{display:block;width:100%;text-align:left;margin:7px 0;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--text)}
     .option.correct{border-color:var(--green);background:#22c55e22} .option.wrong{border-color:var(--red);background:#ef444422}
     .nav{position:fixed;bottom:0;left:0;right:0;height:65px;background:#090e1df2;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;z-index:4}
-    .nav button{background:none;border:0;color:var(--muted);font-size:12px;font-weight:700}
+    .nav button{background:none;border:0;color:var(--muted);font-size:11px;font-weight:700}
     .notice{padding:10px;border-radius:10px;background:#38bdf822;border:1px solid #38bdf855;margin:8px 0;font-size:13px}
     .table{width:100%;border-collapse:collapse;font-size:13px}
     .table td,.table th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
     .auth{max-width:540px;margin:40px auto} .timer{font-size:20px;color:#fde047;font-weight:800}
+    .course-box{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+    .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-size:12px;cursor:pointer}
     @media(max-width:760px){.fields,.fields-3{grid-template-columns:1fr}}
     @media print{
-      .nav,.actions,header .stats,#authView,#studentView,#paymentView,#adminView .panel:not(#reportPanel){display:none!important}
+      .nav,.actions,header .stats,#authView,#studentView,#paymentView,#profileView,#supportView,#adminView .panel:not(#reportPanel){display:none!important}
       body{background:#fff;color:#000;padding:0} .panel,.card,.notice{background:#fff;color:#000;border:1px solid #ccc}
     }
   </style>
@@ -67,7 +69,7 @@
     </div>
     <div class="actions">
       <button class="btn green" onclick="signUp()">መመዝገብ</button>
-      <button class="btn" onclick="signIn()">ግባ</button>
+      <button class="btn" onclick="signIn()">ግባ (Login)</button>
     </div>
     <p id="authMsg" class="muted"></p>
   </section>
@@ -80,6 +82,7 @@
           <div class="muted" id="subInfo">Free access</div>
         </div>
         <div class="actions" style="margin:0">
+          <button class="btn dark" onclick="showSection('profileView')">👤 ፕሮፋይል</button>
           <button class="btn dark" onclick="exportPdf()">📄 PDF አውጣ</button>
           <button class="btn dark" onclick="signOutUser()">ውጣ</button>
         </div>
@@ -98,6 +101,7 @@
           <button class="btn dark" onclick="startMock()">⏱ Mock Exam ጀምር</button>
           <button class="btn gold" onclick="showSection('paymentView')">👑 VIP 500 ብር / 30 ቀን</button>
           <button class="btn dark" onclick="showSection('resultsView')">📊 ውጤቴ</button>
+          <button class="btn dark" onclick="showSection('supportView')">🆘 ችግር ጠቁም</button>
         </div>
       </div>
       <section>
@@ -109,19 +113,45 @@
       </section>
     </section>
 
+    <section id="profileView" class="panel hidden">
+      <h2>👤 የተማሪ ፕሮፋይል</h2>
+      <div class="fields">
+        <input id="profName" placeholder="ሙሉ ስም">
+        <input id="profPhone" placeholder="ስልክ ቁጥር">
+        <select id="profDept" onchange="onProfileDeptChange()"></select>
+        <input id="profEmail" disabled placeholder="Email">
+      </div>
+      <div style="margin-top:10px">
+        <b class="muted">የተመረጡ ኮርሶች (በፕሮፋይልዎ ይቀመጣሉ):</b>
+        <div id="profCoursesBox" class="course-box"></div>
+      </div>
+      <div class="actions">
+        <button class="btn green" onclick="saveProfile()">ፕሮፋይል አስቀምጥ</button>
+        <button class="btn dark" onclick="showSection('studentView')">ተመለስ</button>
+      </div>
+      <p id="profileMsg" class="muted"></p>
+    </section>
+
     <section id="paymentView" class="panel hidden">
       <h2>👑 VIP አባልነት</h2>
-      <p>ዋጋ: <b>500 ብር / 30 ቀን</b></p>
+      <p>ዋጋ: <b>500 ብር / 30 ቀን</b> — በክፍያዎ የሚከፈቱ ዲፓርትመንትና ኮርሶች ይምረጡ።</p>
       <div class="notice">
         Telebirr: <b>0948842936</b><br>
         CBE: <b>1000486421073</b><br>
         Telegram ማረጋገጫ: <b>@mehret2112</b>
       </div>
       <div class="fields">
+        <select id="payDept" onchange="onPayDeptChange()"></select>
         <select id="payMethod"><option>Telebirr</option><option>CBE</option><option>Other</option></select>
-        <input id="payRef" placeholder="የግብይት ማጣቀሻ ቁጥር (ካለ)">
       </div>
-      <p><input id="receiptFile" type="file" accept="image/*,application/pdf"></p>
+      <div style="margin-top:8px">
+        <b class="muted">የሚከፈቱ ኮርሶች:</b>
+        <div id="payCoursesBox" class="course-box"></div>
+      </div>
+      <div class="fields" style="margin-top:8px">
+        <input id="payRef" placeholder="የግብይት ማጣቀሻ ቁጥር (ካለ)">
+        <input id="receiptFile" type="file" accept="image/*,application/pdf">
+      </div>
       <div class="actions">
         <button class="btn gold" onclick="submitPayment()">ደረሰኝ ላክ</button>
         <a class="btn" id="tgDirectLink" href="https://t.me/mehret2112" target="_blank" rel="noopener noreferrer">✈️ በቴሌግራም ደረሰኝ ላክ (@mehret2112)</a>
@@ -130,6 +160,24 @@
       <div id="paymentMsg" class="muted"></div>
       <h2 style="margin-top:18px">የክፍያ ታሪክ</h2>
       <div id="myPayments"></div>
+    </section>
+
+    <section id="supportView" class="panel hidden">
+      <h2>🆘 ወደ አድሚን ችግር አመልክት</h2>
+      <p class="muted">ችግር ሲገጥምዎት እዚህ ያመልክቱና Screenshot ይላኩ። አድሚን አይቶ <b>Accept</b> ወይም <b>Reject</b> ያደርጋል።</p>
+      <div class="fields">
+        <input id="supSubject" placeholder="የችግሩ ርዕስ (ለምሳሌ፡ VIP አልተከፈተም)">
+        <input id="supScreenshot" type="file" accept="image/*">
+      </div>
+      <textarea id="supMessage" placeholder="ችግሩን በዝርዝር ይግለጹ..."></textarea>
+      <div class="actions">
+        <button class="btn" onclick="submitSupportTicket()">📤 ጥቆማ ላክ</button>
+        <a class="btn dark" href="https://t.me/mehret2112" target="_blank" rel="noopener noreferrer">Telegram @mehret2112</a>
+        <button class="btn dark" onclick="showSection('studentView')">ተመለስ</button>
+      </div>
+      <p id="supportMsg" class="muted"></p>
+      <h3 style="margin-top:16px">የእኔ ጥቆማዎች</h3>
+      <div id="myTickets"></div>
     </section>
 
     <section id="resultsView" class="panel hidden">
@@ -154,6 +202,8 @@
 
       <div class="panel"><h2>💳 የክፍያ ጥያቄዎችና ደረሰኞች</h2><div id="adminPayments"></div></div>
 
+      <div class="panel"><h2>🆘 የተማሪዎች የችግር ጥቆማዎች (Accept / Reject)</h2><div id="adminTickets"></div></div>
+
       <div class="panel">
         <h2>📱 የተማሪዎች መሳሪያ (Device Lock) አስተዳደር</h2>
         <div id="adminDevices"></div>
@@ -161,7 +211,7 @@
 
       <div class="panel">
         <h2>📦 Bulk Import (JSON) — በአንድ ጊዜ ጥያቄዎችን አስገባ</h2>
-        <p class="muted">የJSON ፋይል ምረጥ ወይም የጥያቄዎችን JSON array እዚህ ለጥፍ። እያንዳንዱ ንጥል <code>department</code>, <code>course</code>, <code>tier</code>, <code>question</code>, <code>options</code> (4), <code>answer</code> (0-3), <code>explanation</code> ይኑረው።</p>
+        <p class="muted">የJSON ፋይል ምረጥ ወይም የጥያቄዎችን JSON array እዚህ ለጥፍ።</p>
         <p><input id="bulkJsonFile" type="file" accept=".json,application/json" onchange="loadJsonFile(event)"></p>
         <textarea id="bulkJsonInput" style="min-height:150px" placeholder='[{"department":"Nursing","course":"Fundamentals of Nursing","tier":"free","question":"...","options":["A","B","C","D"],"answer":0,"explanation":"..."}]'></textarea>
         <div class="actions">
@@ -217,7 +267,8 @@
 <nav class="nav hidden" id="nav">
   <button onclick="showSection('studentView')">📘<br>Exams</button>
   <button onclick="showSection('paymentView')">👑<br>VIP</button>
-  <button onclick="showSection('resultsView')">📊<br>Results</button>
+  <button onclick="showSection('profileView')">👤<br>Profile</button>
+  <button onclick="showSection('supportView')">🆘<br>Support</button>
   <button id="navAdmin" class="hidden" onclick="showSection('adminView')">⚙️<br>Admin</button>
 </nav>
 
@@ -226,7 +277,7 @@
   import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js";
   import {
     getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
-    signInWithEmailAndPassword, signOut
+    signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import {
     getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc,
@@ -275,6 +326,7 @@
   const app = initializeApp(firebaseConfig);
   isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
   const auth = getAuth(app);
+  setPersistence(auth, browserSessionPersistence).catch(() => {});
   const db = getFirestore(app);
   const storage = getStorage(app);
 
@@ -286,10 +338,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   function getAllDepartments() {
-    return [...new Set([
-      ...Object.keys(DEPT_COURSES),
-      ...questions.map(q => q.department).filter(Boolean)
-    ])].sort((a, b) => a.localeCompare(b));
+    return [...new Set([...Object.keys(DEPT_COURSES), ...questions.map(q => q.department).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
   }
 
   function getCoursesForDept(dept) {
@@ -307,15 +356,24 @@
     return id;
   }
 
-  function buildTelegramUrl(method = '', refCode = '') {
+  function getCheckedCourses(containerId) {
+    return [...document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`)].map(cb => cb.value);
+  }
+
+  function renderCourseCheckboxes(containerId, dept, selectedList = []) {
+    const courses = getCoursesForDept(dept);
+    const set = new Set(selectedList);
+    $(containerId).innerHTML = courses.length
+      ? courses.map(c => `<label class="chip"><input type="checkbox" value="${esc(c)}" ${set.has(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('')
+      : '<span class="muted">ዲፓርትመንት ይምረጡ።</span>';
+  }
+
+  function buildTelegramUrl(method = '', refCode = '', dept = '', courses = []) {
     const email = user?.email || '';
     const name = profile?.full_name || email || 'Student';
     const text = encodeURIComponent(
       `ሰላም @${TELEGRAM_USERNAME}፣ የVIP (500 ብር / 30 ቀን) ክፍያ ደረሰኝ ለማረጋገጫ ነው:\n` +
-      `ስም: ${name}\n` +
-      `ኢሜይል: ${email}\n` +
-      `ዘዴ: ${method || '-'}\n` +
-      `Ref/FT: ${refCode || '-'}`
+      `ስም: ${name}\nኢሜይል: ${email}\nዲፓርትመንት: ${dept || '-'}\nኮርሶች: ${(courses || []).join(', ') || '-'}\nዘዴ: ${method || '-'}\nRef/FT: ${refCode || '-'}`
     );
     return `https://t.me/${TELEGRAM_USERNAME}?text=${text}`;
   }
@@ -323,7 +381,7 @@
   function syncTelegramLink() {
     const link = $('tgDirectLink');
     if (!link) return;
-    link.href = buildTelegramUrl($('payMethod')?.value || '', $('payRef')?.value?.trim() || '');
+    link.href = buildTelegramUrl($('payMethod')?.value || '', $('payRef')?.value?.trim() || '', $('payDept')?.value || '', getCheckedCourses('payCoursesBox'));
   }
 
   function showAuth(msg = '') {
@@ -346,10 +404,12 @@
     const name = $('authName').value.trim(), email = $('authEmail').value.trim(), phone = $('authPhone').value.trim(), pass = $('authPass').value;
     if (!name || !email || !phone || pass.length < 6) return $('authMsg').textContent = 'ሁሉንም መስኮች ይሙሉ፤ password ቢያንስ 6 ፊደል ይሁን።';
     try {
+      await setPersistence(auth, browserSessionPersistence);
       const cred = await createUserWithEmailAndPassword(auth, email, pass);
       const deviceId = getOrCreateDeviceId();
       await setDoc(doc(db, 'users', cred.user.uid), {
         full_name: name, email, phone, role: 'student',
+        department: '', courses: [],
         device_id: deviceId, device_locked_at: serverTimestamp(), created_at: serverTimestamp()
       });
       $('authMsg').textContent = 'ምዝገባው ተሳክቷል። መለያዎ በዚህ ስልክ ተቆልፏል።';
@@ -357,8 +417,10 @@
   };
 
   window.signIn = async () => {
-    try { await signInWithEmailAndPassword(auth, $('authEmail').value.trim(), $('authPass').value); }
-    catch (e) { $('authMsg').textContent = e.message; }
+    try {
+      await setPersistence(auth, browserSessionPersistence);
+      await signInWithEmailAndPassword(auth, $('authEmail').value.trim(), $('authPass').value);
+    } catch (e) { $('authMsg').textContent = e.message; }
   };
 
   window.signOutUser = async () => { await signOut(auth); };
@@ -388,8 +450,11 @@
       .sort((a, b) => b.expires_at.toMillis() - a.expires_at.toMillis());
 
     subscription = activeSubs[0] || null;
-    $('vipState').textContent = subscription ? '👑 VIP' : '🔒 Free';
-    $('subInfo').textContent = subscription ? 'VIP እስከ ' + new Date(subscription.expires_at.toMillis()).toLocaleDateString() : 'Free: 3 ጥያቄዎች';
+    const deptLabel = subscription?.department ? ` (${subscription.department})` : '';
+    $('vipState').textContent = subscription ? `👑 VIP${deptLabel}` : '🔒 Free';
+    $('subInfo').textContent = subscription
+      ? `VIP እስከ ${new Date(subscription.expires_at.toMillis()).toLocaleDateString()} • ኮርሶች: ${(subscription.courses || []).join(', ') || 'ሁሉም'}`
+      : 'Free: 3 ጥያቄዎች';
     startCountdown();
   }
 
@@ -397,7 +462,7 @@
     user = u;
     const uRef = doc(db, 'users', u.uid);
     const uSnap = await getDoc(uRef);
-    profile = uSnap.exists() ? { id: u.uid, ...uSnap.data() } : { id: u.uid, full_name: u.email, role: 'student' };
+    profile = uSnap.exists() ? { id: u.uid, ...uSnap.data() } : { id: u.uid, full_name: u.email, role: 'student', courses: [] };
     const isAdmin = profile.role === 'admin';
 
     if (!isAdmin) {
@@ -421,31 +486,74 @@
     $('navAdmin').classList.toggle('hidden', !isAdmin);
 
     await refreshSubscription(u.uid);
-    syncTelegramLink();
-
     await loadQuestions();
+    initDeptSelectsForUser();
+    syncTelegramLink();
     await showSection('studentView');
+  }
+
+  function initDeptSelectsForUser() {
+    const depts = getAllDepartments();
+    const opts = '<option value="">ዲፓርትመንት ምረጥ</option>' + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    $('profDept').innerHTML = opts;
+    $('payDept').innerHTML = opts;
+
+    $('profName').value = profile?.full_name || '';
+    $('profPhone').value = profile?.phone || '';
+    $('profEmail').value = user?.email || '';
+    const savedDept = profile?.department || subscription?.department || '';
+    if (savedDept && depts.includes(savedDept)) $('profDept').value = savedDept;
+    renderCourseCheckboxes('profCoursesBox', $('profDept').value, profile?.courses || []);
+
+    const payDept = subscription?.department || $('profDept').value || '';
+    if (payDept && depts.includes(payDept)) $('payDept').value = payDept;
+    renderCourseCheckboxes('payCoursesBox', $('payDept').value, subscription?.courses || profile?.courses || []);
+  }
+
+  window.onProfileDeptChange = () => {
+    renderCourseCheckboxes('profCoursesBox', $('profDept').value, []);
+  };
+
+  window.onPayDeptChange = () => {
+    renderCourseCheckboxes('payCoursesBox', $('payDept').value, []);
+    syncTelegramLink();
+  };
+
+  window.saveProfile = async () => {
+    const full_name = $('profName').value.trim();
+    const phone = $('profPhone').value.trim();
+    const department = $('profDept').value;
+    const courses = getCheckedCourses('profCoursesBox');
+    await setDoc(doc(db, 'users', user.uid), { full_name, phone, department, courses }, { merge: true });
+    profile = { ...profile, full_name, phone, department, courses };
+    $('who').textContent = full_name || user.email;
+    $('welcome').textContent = 'ሰላም ' + (full_name || 'ተማሪ');
+    $('profileMsg').textContent = 'ፕሮፋይልዎ ተቀምጧል።';
+  };
+
+  function isQuestionUnlocked(q) {
+    if (profile?.role === 'admin') return true;
+    if ((q.tier || 'free') === 'free') return true;
+    if (!subscription) return false;
+    const allowedDepts = Array.isArray(subscription.departments) ? subscription.departments : (subscription.department ? [subscription.department] : []);
+    const allowedCourses = Array.isArray(subscription.courses) ? subscription.courses : [];
+    const deptOk = !allowedDepts.length || allowedDepts.includes(q.department);
+    const courseOk = !allowedCourses.length || allowedCourses.includes(q.course);
+    return deptOk && courseOk;
   }
 
   function renderCourses(dept = '') {
     const base = dept ? questions.filter(q => q.department === dept) : questions;
     const map = new Map();
-    base.forEach(q => {
-      if (!q.course) return;
-      map.set(q.course, (map.get(q.course) || 0) + 1);
-    });
+    base.forEach(q => { if (q.course) map.set(q.course, (map.get(q.course) || 0) + 1); });
     const courses = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 
     $('courseFilter').innerHTML =
       `<option value="">ሁሉም ኮርሶች (${base.length})</option>` +
       courses.map(([c, count]) => `<option value="${esc(c)}">${esc(c)} (${count})</option>`).join('');
 
-    if (selectedCourse && courses.some(([c]) => c === selectedCourse)) {
-      $('courseFilter').value = selectedCourse;
-    } else {
-      selectedCourse = '';
-      $('courseFilter').value = '';
-    }
+    if (selectedCourse && courses.some(([c]) => c === selectedCourse)) $('courseFilter').value = selectedCourse;
+    else { selectedCourse = ''; $('courseFilter').value = ''; }
   }
 
   async function loadQuestions() {
@@ -458,9 +566,7 @@
     if (prevDept && depts.includes(prevDept)) $('deptFilter').value = prevDept;
     else $('deptFilter').value = '';
 
-    if (selectedCourse && !questions.some(q => q.course === selectedCourse && (!$('deptFilter').value || q.department === $('deptFilter').value))) {
-      selectedCourse = '';
-    }
+    if (selectedCourse && !questions.some(q => q.course === selectedCourse && (!$('deptFilter').value || q.department === $('deptFilter').value))) selectedCourse = '';
 
     renderCourses($('deptFilter').value);
     renderQuestions();
@@ -471,16 +577,8 @@
     }
   }
 
-  window.onDeptChange = () => {
-    selectedCourse = '';
-    renderCourses($('deptFilter').value);
-    renderQuestions();
-  };
-
-  window.onCourseChange = () => {
-    selectedCourse = $('courseFilter').value;
-    renderQuestions();
-  };
+  window.onDeptChange = () => { selectedCourse = ''; renderCourses($('deptFilter').value); renderQuestions(); };
+  window.onCourseChange = () => { selectedCourse = $('courseFilter').value; renderQuestions(); };
 
   function renderQuestions() {
     const term = $('search').value.trim().toLowerCase();
@@ -493,9 +591,11 @@
     );
     let freeShown = 0;
     $('questions').innerHTML = list.map(q => {
-      const locked = !subscription && profile?.role !== 'admin' && (q.tier === 'vip' || freeShown++ >= FREE_LIMIT);
+      const isFreeTier = (q.tier || 'free') === 'free';
+      const freeExceeded = !subscription && profile?.role !== 'admin' && isFreeTier && freeShown++ >= FREE_LIMIT;
+      const locked = freeExceeded || !isQuestionUnlocked(q);
       if (locked) {
-        return `<article class="q"><span class="tag">${esc(q.department)} • ${esc(q.course)}</span><h3>🔒 VIP ጥያቄ</h3><p>ይህን ጥያቄ ለማየት VIP (500 ብር / 30 ቀን) ያስፈልጋል።</p><button class="btn gold" onclick="showSection('paymentView')">VIP ክፈት</button></article>`;
+        return `<article class="q"><span class="tag">${esc(q.department)} • ${esc(q.course)}</span><h3>🔒 VIP ጥያቄ</h3><p>ይህ ዲፓርትመንት/ኮርስ በፕሮፋይልዎ የVIP ፈቃድ አልተከፈተም።</p><button class="btn gold" onclick="showSection('paymentView')">VIP ክፈት</button></article>`;
       }
       const chosen = answers[q.id];
       return `<article class="q">
@@ -510,11 +610,13 @@
   window.answerQ = (id, i) => { answers[id] = i; renderQuestions(); };
 
   window.showSection = async (id) => {
-    ['studentView', 'paymentView', 'resultsView', 'adminView'].forEach(x => $(x).classList.add('hidden'));
+    ['studentView', 'paymentView', 'profileView', 'supportView', 'resultsView', 'adminView'].forEach(x => $(x).classList.add('hidden'));
     $(id).classList.remove('hidden');
     if (user) await refreshSubscription(user.uid);
     if (id === 'studentView') renderQuestions();
-    if (id === 'paymentView') { syncTelegramLink(); await loadMyPayments(); }
+    if (id === 'profileView') initDeptSelectsForUser();
+    if (id === 'paymentView') { initDeptSelectsForUser(); syncTelegramLink(); await loadMyPayments(); }
+    if (id === 'supportView') await loadMyTickets();
     if (id === 'resultsView') await showResults();
     if (id === 'adminView') await loadAdmin();
   };
@@ -524,9 +626,12 @@
   window.submitPayment = async () => {
     const file = $('receiptFile').files[0];
     const method = $('payMethod').value;
+    const dept = $('payDept').value;
+    const courses = getCheckedCourses('payCoursesBox');
     const refCode = $('payRef').value.trim();
     syncTelegramLink();
-    if (!file) return $('paymentMsg').textContent = 'ደረሰኝ ፋይል ያስገቡ (ወይም ከላይ ያለውን የቴሌግራም ቁልፍ በመጠቀም ደረሰኙን በቀጥታ ይላኩ)።';
+    if (!dept) return $('paymentMsg').textContent = 'ዲፓርትመንት ይምረጡ።';
+    if (!file) return $('paymentMsg').textContent = 'ደረሰኝ ፋይል ያስገቡ።';
     if (file.size > 5 * 1024 * 1024) return $('paymentMsg').textContent = 'ፋይሉ ከ5MB መብለጥ የለበትም።';
     try {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -537,10 +642,12 @@
 
       await addDoc(collection(db, 'payments'), {
         user_id: user.uid, student_name: profile?.full_name || user.email, student_phone: profile?.phone || '',
-        amount: PRICE_BIRR, method, reference: refCode,
+        amount: PRICE_BIRR, method, reference: refCode, department: dept, courses,
         receipt_path: path, receipt_url: receiptUrl, status: 'pending', created_at: serverTimestamp()
       });
-      $('paymentMsg').innerHTML = `ደረሰኙ ተልኳል። Admin እስኪያረጋግጥ ይጠብቁ — <a href="${buildTelegramUrl(method, refCode)}" target="_blank" rel="noopener noreferrer">በቴሌግራም @mehret2112 ላይም ያሳውቁ</a>።`;
+      await setDoc(doc(db, 'users', user.uid), { department: dept, courses }, { merge: true });
+      profile = { ...profile, department: dept, courses };
+      $('paymentMsg').innerHTML = `ደረሰኙ ተልኳል። Admin እስኪያረጋግጥ ይጠብቁ — <a href="${buildTelegramUrl(method, refCode, dept, courses)}" target="_blank" rel="noopener noreferrer">በቴሌግራም @mehret2112 ያሳውቁ</a>።`;
       $('receiptFile').value = ''; $('payRef').value = '';
       syncTelegramLink();
       await loadMyPayments();
@@ -550,14 +657,51 @@
   async function loadMyPayments() {
     const snap = await getDocs(query(collection(db, 'payments'), where('user_id', '==', user.uid)));
     const rows = snap.docs.map(d => d.data()).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
-    $('myPayments').innerHTML = rows.map(p => `<p class="notice">${esc(p.method)} • ${p.amount} ብር • <b>${esc(p.status)}</b> • ${p.created_at?.toDate ? p.created_at.toDate().toLocaleDateString() : ''}</p>`).join('') || '<p class="muted">የክፍያ ታሪክ የለም።</p>';
+    $('myPayments').innerHTML = rows.map(p => `<p class="notice">${esc(p.department || '-')} • ${(p.courses || []).join(', ') || 'ሁሉም'} • ${p.amount} ብር • <b>${esc(p.status)}</b></p>`).join('') || '<p class="muted">የክፍያ ታሪክ የለም።</p>';
+  }
+
+  window.submitSupportTicket = async () => {
+    const subject = $('supSubject').value.trim();
+    const message = $('supMessage').value.trim();
+    const file = $('supScreenshot').files[0];
+    if (!subject || !message) return $('supportMsg').textContent = 'ርዕስ እና መግለጫ ያስገቡ።';
+    try {
+      let screenshot_url = '';
+      if (file) {
+        if (file.size > 5 * 1024 * 1024) return $('supportMsg').textContent = 'Screenshot ከ5MB መብለጥ የለበትም።';
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = `support_tickets/${user.uid}/${Date.now()}-${safeName}`;
+        const storageRef = ref(storage, path);
+        await uploadBytes(storageRef, file);
+        screenshot_url = await getDownloadURL(storageRef);
+      }
+      await addDoc(collection(db, 'support_tickets'), {
+        user_id: user.uid, student_name: profile?.full_name || user.email, student_phone: profile?.phone || '',
+        subject, message, screenshot_url, status: 'pending', created_at: serverTimestamp()
+      });
+      $('supSubject').value = ''; $('supMessage').value = ''; $('supScreenshot').value = '';
+      $('supportMsg').textContent = 'ጥቆማዎ ወደ አድሚን ተልኳል።';
+      await loadMyTickets();
+    } catch (e) { $('supportMsg').textContent = e.message; }
+  };
+
+  async function loadMyTickets() {
+    const snap = await getDocs(query(collection(db, 'support_tickets'), where('user_id', '==', user.uid)));
+    const rows = snap.docs.map(d => d.data()).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    $('myTickets').innerHTML = rows.map(t => `<div class="q"><b>${esc(t.subject)}</b> • <b>${esc(t.status)}</b><p>${esc(t.message)}</p>${t.screenshot_url ? `<a class="btn dark" href="${esc(t.screenshot_url)}" target="_blank" rel="noopener">Screenshot እይ</a>` : ''}</div>`).join('') || '<p class="muted">ጥቆማ የለም።</p>';
   }
 
   async function loadAdmin() {
     if (profile?.role !== 'admin') return;
-    const [usersSnap, paySnap, subSnap] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'payments')), getDocs(collection(db, 'subscriptions'))]);
+    const [usersSnap, paySnap, subSnap, ticketSnap] = await Promise.all([
+      getDocs(collection(db, 'users')),
+      getDocs(collection(db, 'payments')),
+      getDocs(collection(db, 'subscriptions')),
+      getDocs(collection(db, 'support_tickets'))
+    ]);
     const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const payments = paySnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    const tickets = ticketSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
     const activeSubs = subSnap.docs.map(d => d.data()).filter(s => s.status === 'active' && (s.expires_at?.toMillis?.() || 0) > Date.now());
     const totalRevenue = payments.filter(p => p.status === 'approved').reduce((s, p) => s + Number(p.amount || 0), 0);
     const pendingCount = payments.filter(p => p.status === 'pending').length;
@@ -565,20 +709,32 @@
     $('adminStats').innerHTML = `
       <span class="pill">ተማሪዎች: ${usersSnap.size}</span>
       <span class="pill">Active VIP: ${activeSubs.length}</span>
-      <span class="pill">Pending: ${pendingCount}</span>
+      <span class="pill">Pending Pay: ${pendingCount}</span>
+      <span class="pill">Tickets: ${tickets.filter(t => t.status === 'pending').length}</span>
       <span class="pill">ጠቅላላ ገቢ: ${totalRevenue.toLocaleString()} ብር</span>
     `;
 
     $('adminPayments').innerHTML = payments.map(p => `
       <div class="q">
         <b>${esc(p.student_name || p.user_id)}</b> • ${esc(p.student_phone || '')}
-        <p>${esc(p.method)} • ${p.amount} ብር • <b>${esc(p.status)}</b> • Ref: ${esc(p.reference || '-')}</p>
+        <p>${esc(p.department || '-')} • ኮርሶች: ${esc((p.courses || []).join(', ') || 'ሁሉም')} • ${p.amount} ብር • <b>${esc(p.status)}</b> • Ref: ${esc(p.reference || '-')}</p>
         <div class="actions">
           ${p.receipt_url ? `<a class="btn dark" href="${esc(p.receipt_url)}" target="_blank" rel="noopener">ደረሰኝ እይ</a>` : ''}
           ${p.status === 'pending' ? `<button class="btn green" onclick="approvePayment('${p.id}')">አጽድቅ & 30 ቀን VIP</button><button class="btn red" onclick="rejectPayment('${p.id}')">ውድቅ አድርግ</button>` : ''}
         </div>
       </div>
     `).join('') || '<p class="muted">የክፍያ ጥያቄ የለም።</p>';
+
+    $('adminTickets').innerHTML = tickets.map(t => `
+      <div class="q">
+        <b>${esc(t.student_name || t.user_id)}</b> • ${esc(t.subject)} • <b>${esc(t.status)}</b>
+        <p>${esc(t.message)}</p>
+        <div class="actions">
+          ${t.screenshot_url ? `<a class="btn dark" href="${esc(t.screenshot_url)}" target="_blank" rel="noopener">Screenshot እይ</a>` : ''}
+          ${t.status === 'pending' ? `<button class="btn green" onclick="reviewTicket('${t.id}','accepted')">Accept</button><button class="btn red" onclick="reviewTicket('${t.id}','rejected')">Reject</button>` : ''}
+        </div>
+      </div>
+    `).join('') || '<p class="muted">የችግር ጥቆማ የለም።</p>';
 
     $('adminDevices').innerHTML = `<table class="table"><thead><tr><th>ተማሪ</th><th>Role</th><th>Device ID</th><th>Action</th></tr></thead><tbody>` +
       users.map(u => `<tr>
@@ -594,8 +750,14 @@
     await renderLeaderboard('leaderboard');
   }
 
+  window.reviewTicket = async (ticketId, status) => {
+    await updateDoc(doc(db, 'support_tickets', ticketId), { status, reviewed_at: serverTimestamp() });
+    alert(status === 'accepted' ? 'ጥቆማው Accept ተደርጓል።' : 'ጥቆማው Reject ተደርጓል።');
+    await loadAdmin();
+  };
+
   window.resetUserDevice = async (uid) => {
-    if (!confirm('የዚህን ተማሪ ስልክ መቆለፊያ ማጥፋት ይፈልጋሉ? (በሚቀጥለው መግቢያ አዲስ ስልክ ይመዘገባል)')) return;
+    if (!confirm('የዚህን ተማሪ ስልክ መቆለፊያ ማጥፋት ይፈልጋሉ?')) return;
     await updateDoc(doc(db, 'users', uid), { device_id: null, device_locked_at: null });
     alert('Device lock ተሰርዟል።');
     await loadAdmin();
@@ -624,23 +786,15 @@
       const dept = String(item.department ?? '').trim();
       const course = String(item.course ?? '').trim();
       const question = String(item.question ?? '').trim();
-      if (!dept || !course || !question || options.length !== 4 || options.some(o => !o) || ![0, 1, 2, 3].includes(ans)) {
-        skipped++; continue;
-      }
+      if (!dept || !course || !question || options.length !== 4 || options.some(o => !o) || ![0, 1, 2, 3].includes(ans)) { skipped++; continue; }
       await addDoc(collection(db, 'questions'), {
-        department: dept,
-        course: course,
-        tier: item.tier === 'vip' ? 'vip' : 'free',
-        question,
-        options,
-        answer: ans,
-        explanation: String(item.explanation ?? '').trim(),
-        is_published: item.is_published !== false,
-        created_at: serverTimestamp()
+        department: dept, course, tier: item.tier === 'vip' ? 'vip' : 'free',
+        question, options, answer: ans, explanation: String(item.explanation ?? '').trim(),
+        is_published: item.is_published !== false, created_at: serverTimestamp()
       });
       added++;
     }
-    $('bulkStatus').textContent = `ተጠናቋል፡ ${added} ጥያቄዎች ተጨምረዋል${skipped ? ` (${skipped} በቅርጸት ችግር ተዘለዋል)` : ''}።`;
+    $('bulkStatus').textContent = `ተጠናቋል፡ ${added} ጥያቄዎች ተጨምረዋል${skipped ? ` (${skipped} ተዘለዋል)` : ''}።`;
     await loadQuestions();
   };
 
@@ -654,12 +808,16 @@
     subSnap.docs.forEach(d => { const ms = d.data().expires_at?.toMillis?.() || 0; if (ms > maxExp) maxExp = ms; });
     const newExp = new Date(maxExp + MONTH_MS);
     await updateDoc(pRef, { status: 'approved', reviewed_at: serverTimestamp() });
-    await addDoc(collection(db, 'subscriptions'), { user_id: p.user_id, payment_id: payId, status: 'active', starts_at: Timestamp.fromDate(new Date(maxExp)), expires_at: Timestamp.fromDate(newExp), created_at: serverTimestamp() });
-    if (user && user.uid === p.user_id) {
-      await refreshSubscription(user.uid);
-      renderQuestions();
+    await addDoc(collection(db, 'subscriptions'), {
+      user_id: p.user_id, payment_id: payId,
+      department: p.department || '', courses: p.courses || [],
+      status: 'active', starts_at: Timestamp.fromDate(new Date(maxExp)), expires_at: Timestamp.fromDate(newExp), created_at: serverTimestamp()
+    });
+    if (p.department || (p.courses && p.courses.length)) {
+      await setDoc(doc(db, 'users', p.user_id), { department: p.department || '', courses: p.courses || [] }, { merge: true });
     }
-    alert('ክፍያው ጸድቋል። VIP ለ30 ቀን ተከፍቷል።');
+    if (user && user.uid === p.user_id) { await refreshSubscription(user.uid); renderQuestions(); }
+    alert('ክፍያው ጸድቋል። VIP በተመረጠው ዲፓርትመንት/ኮርስ ለ30 ቀን ተከፍቷል።');
     await loadAdmin();
   };
 
@@ -670,17 +828,9 @@
 
   function populateAdminFormSelects(selectedDept = '', selectedCourseVal = '') {
     const depts = getAllDepartments();
-    $('qDept').innerHTML =
-      '<option value="">ዲፓርትመንት ምረጥ</option>' +
-      depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('') +
-      '<option value="__custom__">+ አዲስ ዲፓርትመንት / ኮርስ</option>';
-
-    if (selectedDept && depts.includes(selectedDept)) {
-      $('qDept').value = selectedDept;
-    } else if (selectedDept) {
-      $('qDept').value = '__custom__';
-      $('qDeptCustom').value = selectedDept;
-    }
+    $('qDept').innerHTML = '<option value="">ዲፓርትመንት ምረጥ</option>' + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('') + '<option value="__custom__">+ አዲስ ዲፓርትመንት / ኮርስ</option>';
+    if (selectedDept && depts.includes(selectedDept)) $('qDept').value = selectedDept;
+    else if (selectedDept) { $('qDept').value = '__custom__'; $('qDeptCustom').value = selectedDept; }
     onAdminFormDeptChange(selectedCourseVal);
   }
 
@@ -688,46 +838,27 @@
     const dept = $('qDept').value;
     const isCustom = dept === '__custom__';
     $('customDeptCourseFields').classList.toggle('hidden', !isCustom);
-    if (isCustom) {
-      $('qCourse').innerHTML = '<option value="__custom__">በታች ያስገቡ</option>';
-      if (preselectCourse) $('qCourseCustom').value = preselectCourse;
-      return;
-    }
+    if (isCustom) { $('qCourse').innerHTML = '<option value="__custom__">በታች ያስገቡ</option>'; if (preselectCourse) $('qCourseCustom').value = preselectCourse; return; }
     const courses = getCoursesForDept(dept);
-    $('qCourse').innerHTML =
-      '<option value="">ኮርስ ምረጥ</option>' +
-      courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') +
-      '<option value="__custom__">+ አዲስ ኮርስ</option>';
-    if (preselectCourse && courses.includes(preselectCourse)) {
-      $('qCourse').value = preselectCourse;
-    }
+    $('qCourse').innerHTML = '<option value="">ኮርስ ምረጥ</option>' + courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + '<option value="__custom__">+ አዲስ ኮርስ</option>';
+    if (preselectCourse && courses.includes(preselectCourse)) $('qCourse').value = preselectCourse;
   };
 
-  window.onAdminFormCourseChange = () => {
-    if ($('qCourse').value === '__custom__') {
-      $('customDeptCourseFields').classList.remove('hidden');
-    }
-  };
+  window.onAdminFormCourseChange = () => { if ($('qCourse').value === '__custom__') $('customDeptCourseFields').classList.remove('hidden'); };
 
   function syncAdminFilterSelects() {
     const depts = getAllDepartments();
     const prevDept = $('adminDeptFilter').value;
-    $('adminDeptFilter').innerHTML =
-      '<option value="">ሁሉም ዲፓርትመንቶች</option>' +
-      depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    $('adminDeptFilter').innerHTML = '<option value="">ሁሉም ዲፓርትመንቶች</option>' + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
     if (prevDept && depts.includes(prevDept)) $('adminDeptFilter').value = prevDept;
     onAdminFilterDeptChange(false);
   }
 
   window.onAdminFilterDeptChange = (shouldRender = true) => {
     const dept = $('adminDeptFilter').value;
-    const courses = dept
-      ? getCoursesForDept(dept)
-      : [...new Set(questions.map(q => q.course).filter(Boolean))].sort();
+    const courses = dept ? getCoursesForDept(dept) : [...new Set(questions.map(q => q.course).filter(Boolean))].sort();
     const prevCourse = $('adminCourseFilter').value;
-    $('adminCourseFilter').innerHTML =
-      '<option value="">ሁሉም ኮርሶች</option>' +
-      courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    $('adminCourseFilter').innerHTML = '<option value="">ሁሉም ኮርሶች</option>' + courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     if (prevCourse && courses.includes(prevCourse)) $('adminCourseFilter').value = prevCourse;
     if (shouldRender) renderAdminQuestions();
   };
@@ -739,47 +870,28 @@
   };
 
   window.clearAdminQFilters = () => {
-    $('adminQSearch').value = '';
-    $('adminDeptFilter').value = '';
-    $('adminCourseFilter').value = '';
-    adminQuestionsExpanded = false;
-    $('toggleAdminQBtn').textContent = 'ዝርዝር አሳይ';
-    renderAdminQuestions();
+    $('adminQSearch').value = ''; $('adminDeptFilter').value = ''; $('adminCourseFilter').value = '';
+    adminQuestionsExpanded = false; $('toggleAdminQBtn').textContent = 'ዝርዝር አሳይ'; renderAdminQuestions();
   };
 
   function renderAdminQuestions() {
     const term = ($('adminQSearch')?.value || '').trim().toLowerCase();
     const dept = $('adminDeptFilter')?.value || '';
     const course = $('adminCourseFilter')?.value || '';
-    const hasFilter = Boolean(term || dept || course || adminQuestionsExpanded);
-
-    if (!hasFilter) {
-      $('adminQuestionsList').classList.add('hidden');
-      $('adminQuestionsList').innerHTML = '';
-      return;
+    if (!(term || dept || course || adminQuestionsExpanded)) {
+      $('adminQuestionsList').classList.add('hidden'); $('adminQuestionsList').innerHTML = ''; return;
     }
-
-    const filtered = questions.filter(q =>
-      (!dept || q.department === dept) &&
-      (!course || q.course === course) &&
-      (!term || `${q.department} ${q.course} ${q.question}`.toLowerCase().includes(term))
-    );
-
+    const filtered = questions.filter(q => (!dept || q.department === dept) && (!course || q.course === course) && (!term || `${q.department} ${q.course} ${q.question}`.toLowerCase().includes(term)));
     $('adminQuestionsList').classList.remove('hidden');
     $('adminQuestionsList').innerHTML = filtered.length
       ? `<table class="table"><thead><tr><th>Dept / Course</th><th>Tier</th><th>Question</th><th>Action</th></tr></thead><tbody>` +
-        filtered.map(q => `<tr>
-          <td><b>${esc(q.department)}</b><br><span class="muted">${esc(q.course)}</span></td>
-          <td>${esc(q.tier || 'free')}</td><td>${esc(q.question)}</td>
-          <td><button class="btn dark" onclick="editQuestion('${q.id}')">Edit</button> <button class="btn red" onclick="deleteQuestion('${q.id}')">Delete</button></td>
-        </tr>`).join('') + `</tbody></table>`
+        filtered.map(q => `<tr><td><b>${esc(q.department)}</b><br><span class="muted">${esc(q.course)}</span></td><td>${esc(q.tier || 'free')}</td><td>${esc(q.question)}</td><td><button class="btn dark" onclick="editQuestion('${q.id}')">Edit</button> <button class="btn red" onclick="deleteQuestion('${q.id}')">Delete</button></td></tr>`).join('') + `</tbody></table>`
       : '<p class="muted">የተዛመደ ጥያቄ አልተገኘም።</p>';
   }
 
   window.editQuestion = (id) => {
     const q = questions.find(x => x.id === id); if (!q) return;
-    $('qEditId').value = q.id;
-    populateAdminFormSelects(q.department, q.course);
+    $('qEditId').value = q.id; populateAdminFormSelects(q.department, q.course);
     $('qTier').value = q.tier || 'free'; $('qAnswer').value = q.answer; $('qText').value = q.question;
     [0, 1, 2, 3].forEach(i => $('o' + i).value = q.options?.[i] || '');
     $('qExplain').value = q.explanation || ''; $('qFormTitle').textContent = '✏️ ጥያቄ አርም';
@@ -788,9 +900,7 @@
   window.resetQuestionForm = () => {
     $('qEditId').value = '';
     ['qDeptCustom', 'qCourseCustom', 'qText', 'qExplain', 'o0', 'o1', 'o2', 'o3'].forEach(id => $(id).value = '');
-    $('customDeptCourseFields').classList.add('hidden');
-    populateAdminFormSelects('', '');
-    $('qFormTitle').textContent = '📝 ጥያቄ ጨምር / አርም';
+    $('customDeptCourseFields').classList.add('hidden'); populateAdminFormSelects('', ''); $('qFormTitle').textContent = '📝 ጥያቄ ጨምር / አርም';
   };
 
   window.saveQuestion = async () => {
@@ -806,28 +916,19 @@
     resetQuestionForm(); await loadQuestions();
   };
 
-  window.deleteQuestion = async (id) => {
-    if (!confirm('ይህን ጥያቄ መሰረዝ ይፈልጋሉ?')) return;
-    await deleteDoc(doc(db, 'questions', id));
-    await loadQuestions();
-  };
+  window.deleteQuestion = async (id) => { if (!confirm('ይህን ጥያቄ መሰረዝ ይፈልጋሉ?')) return; await deleteDoc(doc(db, 'questions', id)); await loadQuestions(); };
 
   window.startMock = () => {
     if (mockInterval) clearInterval(mockInterval);
-    mockMode = true; answers = {}; mockSeconds = 1800;
-    $('examBar').classList.remove('hidden'); renderQuestions();
-    mockInterval = setInterval(() => {
-      mockSeconds--;
-      $('timer').textContent = String(Math.floor(mockSeconds / 60)).padStart(2, '0') + ':' + String(mockSeconds % 60).padStart(2, '0');
-      if (mockSeconds <= 0) finishMock();
-    }, 1000);
+    mockMode = true; answers = {}; mockSeconds = 1800; $('examBar').classList.remove('hidden'); renderQuestions();
+    mockInterval = setInterval(() => { mockSeconds--; $('timer').textContent = String(Math.floor(mockSeconds / 60)).padStart(2, '0') + ':' + String(mockSeconds % 60).padStart(2, '0'); if (mockSeconds <= 0) finishMock(); }, 1000);
     window.scrollTo(0, 0);
   };
 
   window.finishMock = async () => {
     if (!mockMode) return;
     mockMode = false; clearInterval(mockInterval); $('examBar').classList.add('hidden');
-    const eligible = questions.filter(q => subscription || profile?.role === 'admin' || q.tier === 'free').slice(0, 30);
+    const eligible = questions.filter(q => isQuestionUnlocked(q)).slice(0, 30);
     const score = eligible.filter(q => answers[q.id] === q.answer).length;
     await addDoc(collection(db, 'exam_attempts'), { user_id: user.uid, student_name: profile?.full_name || user.email, score, total: eligible.length, created_at: serverTimestamp() });
     alert(`ፈተናው ተጠናቋል። ውጤት: ${score}/${eligible.length}`);
@@ -851,6 +952,7 @@
 
   $('payMethod')?.addEventListener('change', syncTelegramLink);
   $('payRef')?.addEventListener('input', syncTelegramLink);
+  $('payCoursesBox')?.addEventListener('change', syncTelegramLink);
 </script>
 </body>
 </html>
