@@ -155,6 +155,11 @@
       <div class="panel"><h2>💳 የክፍያ ጥያቄዎችና ደረሰኞች</h2><div id="adminPayments"></div></div>
 
       <div class="panel">
+        <h2>📱 የተማሪዎች መሳሪያ (Device Lock) አስተዳደር</h2>
+        <div id="adminDevices"></div>
+      </div>
+
+      <div class="panel">
         <h2>📦 Bulk Import (JSON) — በአንድ ጊዜ ጥያቄዎችን አስገባ</h2>
         <p class="muted">የJSON ፋይል ምረጥ ወይም የጥያቄዎችን JSON array እዚህ ለጥፍ። እያንዳንዱ ንጥል <code>department</code>, <code>course</code>, <code>tier</code>, <code>question</code>, <code>options</code> (4), <code>answer</code> (0-3), <code>explanation</code> ይኑረው።</p>
         <p><input id="bulkJsonFile" type="file" accept=".json,application/json" onchange="loadJsonFile(event)"></p>
@@ -231,6 +236,7 @@
   const FREE_LIMIT = 3;
   const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
   const TELEGRAM_USERNAME = "mehret2112";
+  const DEVICE_KEY = "ethio_exit_device_id_v1";
 
   const app = initializeApp(firebaseConfig);
   isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
@@ -243,6 +249,15 @@
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function getOrCreateDeviceId() {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = 'dev_' + (crypto?.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10)));
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  }
 
   function buildTelegramUrl(method = '', refCode = '') {
     const email = user?.email || '';
@@ -263,7 +278,7 @@
     link.href = buildTelegramUrl($('payMethod')?.value || '', $('payRef')?.value?.trim() || '');
   }
 
-  function showAuth() {
+  function showAuth(msg = '') {
     user = null; profile = null; subscription = null;
     $('authView').classList.remove('hidden');
     $('appView').classList.add('hidden');
@@ -271,6 +286,7 @@
     $('who').textContent = 'Guest';
     $('vipState').textContent = 'Free';
     $('vipCountdown').textContent = '--';
+    if (msg) $('authMsg').textContent = msg;
   }
 
   onAuthStateChanged(auth, async (u) => {
@@ -283,8 +299,12 @@
     if (!name || !email || !phone || pass.length < 6) return $('authMsg').textContent = 'ሁሉንም መስኮች ይሙሉ፤ password ቢያንስ 6 ፊደል ይሁን።';
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, pass);
-      await setDoc(doc(db, 'users', cred.user.uid), { full_name: name, email, phone, role: 'student', created_at: serverTimestamp() });
-      $('authMsg').textContent = 'ምዝገባው ተሳክቷል።';
+      const deviceId = getOrCreateDeviceId();
+      await setDoc(doc(db, 'users', cred.user.uid), {
+        full_name: name, email, phone, role: 'student',
+        device_id: deviceId, device_locked_at: serverTimestamp(), created_at: serverTimestamp()
+      });
+      $('authMsg').textContent = 'ምዝገባው ተሳክቷል። መለያዎ በዚህ ስልክ ተቆልፏል።';
     } catch (e) { $('authMsg').textContent = e.message; }
   };
 
@@ -313,21 +333,8 @@
     countdownInterval = setInterval(tick, 60000);
   }
 
-  async function loadApp(u) {
-    user = u;
-    $('authView').classList.add('hidden');
-    $('appView').classList.remove('hidden');
-    $('nav').classList.remove('hidden');
-
-    const uSnap = await getDoc(doc(db, 'users', u.uid));
-    profile = uSnap.exists() ? { id: u.uid, ...uSnap.data() } : { id: u.uid, full_name: u.email, role: 'student' };
-    const isAdmin = profile.role === 'admin';
-
-    $('who').textContent = profile.full_name || u.email;
-    $('welcome').textContent = 'ሰላም ' + (profile.full_name || 'ተማሪ');
-    $('navAdmin').classList.toggle('hidden', !isAdmin);
-
-    const subSnap = await getDocs(query(collection(db, 'subscriptions'), where('user_id', '==', u.uid), where('status', '==', 'active')));
+  async function refreshSubscription(uid) {
+    const subSnap = await getDocs(query(collection(db, 'subscriptions'), where('user_id', '==', uid), where('status', '==', 'active')));
     const activeSubs = subSnap.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(s => (s.expires_at?.toMillis ? s.expires_at.toMillis() : 0) > Date.now())
       .sort((a, b) => b.expires_at.toMillis() - a.expires_at.toMillis());
@@ -336,6 +343,37 @@
     $('vipState').textContent = subscription ? '👑 VIP' : '🔒 Free';
     $('subInfo').textContent = subscription ? 'VIP እስከ ' + new Date(subscription.expires_at.toMillis()).toLocaleDateString() : 'Free: 3 ጥያቄዎች';
     startCountdown();
+  }
+
+  async function loadApp(u) {
+    user = u;
+    const uRef = doc(db, 'users', u.uid);
+    const uSnap = await getDoc(uRef);
+    profile = uSnap.exists() ? { id: u.uid, ...uSnap.data() } : { id: u.uid, full_name: u.email, role: 'student' };
+    const isAdmin = profile.role === 'admin';
+
+    // Device Lock enforcement for students (first login binds this device_id)
+    if (!isAdmin) {
+      const currentDeviceId = getOrCreateDeviceId();
+      if (!profile.device_id) {
+        await setDoc(uRef, { device_id: currentDeviceId, device_locked_at: serverTimestamp() }, { merge: true });
+        profile.device_id = currentDeviceId;
+      } else if (profile.device_id !== currentDeviceId) {
+        await signOut(auth);
+        showAuth('ይህ መለያ በተመዘገበበት ስልክ ብቻ እንዲከፈት ተቆልፏል። በሌላ ስልክ መክፈት አይቻልም፤ አድሚንን ያነጋግሩ (@mehret2112)።');
+        return;
+      }
+    }
+
+    $('authView').classList.add('hidden');
+    $('appView').classList.remove('hidden');
+    $('nav').classList.remove('hidden');
+
+    $('who').textContent = profile.full_name || u.email;
+    $('welcome').textContent = 'ሰላም ' + (profile.full_name || 'ተማሪ');
+    $('navAdmin').classList.toggle('hidden', !isAdmin);
+
+    await refreshSubscription(u.uid);
     syncTelegramLink();
 
     await loadQuestions();
@@ -431,6 +469,8 @@
   window.showSection = async (id) => {
     ['studentView', 'paymentView', 'resultsView', 'adminView'].forEach(x => $(x).classList.add('hidden'));
     $(id).classList.remove('hidden');
+    if (user) await refreshSubscription(user.uid);
+    if (id === 'studentView') renderQuestions();
     if (id === 'paymentView') { syncTelegramLink(); await loadMyPayments(); }
     if (id === 'resultsView') await showResults();
     if (id === 'adminView') await loadAdmin();
@@ -473,6 +513,7 @@
   async function loadAdmin() {
     if (profile?.role !== 'admin') return;
     const [usersSnap, paySnap, subSnap] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'payments')), getDocs(collection(db, 'subscriptions'))]);
+    const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const payments = paySnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
     const activeSubs = subSnap.docs.map(d => d.data()).filter(s => s.status === 'active' && (s.expires_at?.toMillis?.() || 0) > Date.now());
     const totalRevenue = payments.filter(p => p.status === 'approved').reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -496,10 +537,25 @@
       </div>
     `).join('') || '<p class="muted">የክፍያ ጥያቄ የለም።</p>';
 
+    $('adminDevices').innerHTML = `<table class="table"><thead><tr><th>ተማሪ</th><th>Role</th><th>Device ID</th><th>Action</th></tr></thead><tbody>` +
+      users.map(u => `<tr>
+        <td><b>${esc(u.full_name || u.email || u.id)}</b><br><span class="muted">${esc(u.phone || '')}</span></td>
+        <td>${esc(u.role || 'student')}</td>
+        <td><code>${esc(u.device_id || 'Not locked')}</code></td>
+        <td>${u.device_id ? `<button class="btn dark" onclick="resetUserDevice('${u.id}')">Reset Device</button>` : '-'}</td>
+      </tr>`).join('') + `</tbody></table>`;
+
     updateDatalists();
     renderAdminQuestions();
     await renderLeaderboard('leaderboard');
   }
+
+  window.resetUserDevice = async (uid) => {
+    if (!confirm('የዚህን ተማሪ ስልክ መቆለፊያ ማጥፋት ይፈልጋሉ? (በሚቀጥለው መግቢያ አዲስ ስልክ ይመዘገባል)')) return;
+    await updateDoc(doc(db, 'users', uid), { device_id: null, device_locked_at: null });
+    alert('Device lock ተሰርዟል።');
+    await loadAdmin();
+  };
 
   window.loadJsonFile = (event) => {
     const file = event.target.files?.[0];
@@ -555,6 +611,10 @@
     const newExp = new Date(maxExp + MONTH_MS);
     await updateDoc(pRef, { status: 'approved', reviewed_at: serverTimestamp() });
     await addDoc(collection(db, 'subscriptions'), { user_id: p.user_id, payment_id: payId, status: 'active', starts_at: Timestamp.fromDate(new Date(maxExp)), expires_at: Timestamp.fromDate(newExp), created_at: serverTimestamp() });
+    if (user && user.uid === p.user_id) {
+      await refreshSubscription(user.uid);
+      renderQuestions();
+    }
     alert('ክፍያው ጸድቋል። VIP ለ30 ቀን ተከፍቷል።');
     await loadAdmin();
   };
